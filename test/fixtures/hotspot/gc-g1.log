@@ -1,0 +1,7 @@
+[0.009s][info][gc] Using G1
+[0.290s][info][gc] GC(0) Pause Young (Normal) (G1 Evacuation Pause) 13M->13M(252M) 5.216ms
+[1.716s][info][gc] GC(1) Pause Young (Normal) (G1 Evacuation Pause) 23M->22M(252M) 5.120ms
+[3.041s][info][gc] GC(2) Pause Full (Diagnostic Command) 30M->29M(104M) 12.283ms
+[4.201s][info][gc] GC(3) Pause Full (Diagnostic Command) 35M->35M(104M) 5.362ms
+[5.341s][info][gc] GC(4) Pause Full (Diagnostic Command) 41M->40M(104M) 12.173ms
+[6.483s][info][gc] GC(5) Pause Full (Diagnostic Command) 47M->47M(104M) 11.185ms

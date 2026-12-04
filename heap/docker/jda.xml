@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<section name="jda" xmlns="http://www.eclipse.org/mat/report.xsd">
+  <param key="format" value="csv" />
+  <param key="filename_suffix" value="jda" />
+  <query name="histogram">
+    <param key="limit" value="5000" />
+    <param key="derived_data_column" value="_default_=APPROXIMATE" />
+    <command>histogram</command>
+  </query>
+  <query name="dominators">
+    <param key="limit" value="500" />
+    <command>dominator_tree</command>
+  </query>
+  <query name="threads">
+    <param key="limit" value="5000" />
+    <command>thread_overview</command>
+  </query>
+  <query name="suspects">
+    <param key="format" value="txt" />
+    <command>leakhunter</command>
+  </query>
+</section>

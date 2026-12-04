@@ -1,0 +1,19 @@
+{
+  "id": "websphere",
+  "label": "WebSphere (tradicional e Liberty)",
+  "validatedOn": "sintético (nomes de thread imitados em Workload.java)",
+  "signals": [
+    { "thread": "^WebContainer : \\d+$", "weight": 3, "reason": "pool WebContainer do WebSphere tradicional" },
+    { "thread": "^Default Executor-thread-\\d+$", "weight": 3, "reason": "executor padrão do Liberty" },
+    { "frame": "^com\\.ibm\\.ws\\.", "weight": 3, "reason": "frames do WebSphere" }
+  ],
+  "pools": [
+    { "pattern": "^WebContainer : \\d+$", "role": "request-worker", "reason": "tWAS: pool WebContainer (tamanho máximo no console)" },
+    { "pattern": "^Default Executor-thread-\\d+$", "role": "request-worker", "reason": "Liberty: executor único auto-ajustável" },
+    { "pattern": "^Scheduled Executor-thread-\\d+$", "role": "scheduler", "reason": "Liberty: executor agendado" },
+    { "pattern": "^(ORB\\.thread\\.pool : \\d+|RT=\\d+:.*|P=\\d+:O=\\d+:CT)$", "role": "orb", "reason": "ORB / RMI-IIOP" },
+    { "pattern": "^(SIBJMSRAThreadPool : \\d+|MessageListenerThreadPool : \\d+|WMQJCAResourceAdapter : \\d+|JMSCCThreadPool : \\d+)$", "role": "messaging", "reason": "JMS / MQ" },
+    { "pattern": "^(Alarm : \\d+|Deferrable Alarm : \\d+|Non-deferrable Alarm : \\d+)$", "role": "scheduler", "reason": "alarmes internos" },
+    { "pattern": "^(TCPChannel\\.DCS : \\d+|WebSphere WLM.*|HAManager.*|Signal Reporter|server\\.startup : \\d+)$", "role": "app-server-internal", "reason": "infraestrutura do servidor" }
+  ]
+}

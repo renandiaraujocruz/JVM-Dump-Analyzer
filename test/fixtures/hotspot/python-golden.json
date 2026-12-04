@@ -1,0 +1,1421 @@
+{
+  "dumps": [
+    {
+      "dump": "/f/jstack-1.txt",
+      "threads": 45,
+      "idle": 10,
+      "jvm_internal": 17,
+      "states": {
+        "TIMED_WAITING": 12,
+        "UNKNOWN": 10,
+        "RUNNABLE": 9,
+        "WAITING": 8,
+        "BLOCKED": 6
+      },
+      "pools": [
+        {
+          "pool": "http-nio-8080-exec",
+          "total": 5,
+          "states": {
+            "TIMED_WAITING": 1,
+            "BLOCKED": 4
+          }
+        },
+        {
+          "pool": "default task",
+          "total": 4,
+          "states": {
+            "BLOCKED": 2,
+            "TIMED_WAITING": 2
+          }
+        },
+        {
+          "pool": "WebContainer :",
+          "total": 3,
+          "states": {
+            "TIMED_WAITING": 1,
+            "WAITING": 2
+          }
+        },
+        {
+          "pool": "HikariPool-1 housekeeper",
+          "total": 3,
+          "states": {
+            "WAITING": 3
+          }
+        },
+        {
+          "pool": "ForkJoinPool-1-worker",
+          "total": 3,
+          "states": {
+            "WAITING": 2,
+            "TIMED_WAITING": 1
+          }
+        },
+        {
+          "pool": "worker",
+          "total": 2,
+          "states": {
+            "TIMED_WAITING": 2
+          }
+        },
+        {
+          "pool": "main",
+          "total": 1,
+          "states": {
+            "TIMED_WAITING": 1
+          }
+        },
+        {
+          "pool": "Reference Handler",
+          "total": 1,
+          "states": {
+            "RUNNABLE": 1
+          }
+        },
+        {
+          "pool": "Finalizer",
+          "total": 1,
+          "states": {
+            "WAITING": 1
+          }
+        },
+        {
+          "pool": "Common-Cleaner",
+          "total": 1,
+          "states": {
+            "TIMED_WAITING": 1
+          }
+        },
+        {
+          "pool": "scheduling",
+          "total": 1,
+          "states": {
+            "RUNNABLE": 1
+          }
+        },
+        {
+          "pool": "reactor-http-nio",
+          "total": 1,
+          "states": {
+            "TIMED_WAITING": 1
+          }
+        },
+        {
+          "pool": "Default Executor-thread",
+          "total": 1,
+          "states": {
+            "TIMED_WAITING": 1
+          }
+        },
+        {
+          "pool": "VirtualThread-unparker",
+          "total": 1,
+          "states": {
+            "TIMED_WAITING": 1
+          }
+        }
+      ],
+      "top_signatures": [
+        {
+          "count": 4,
+          "state": "BLOCKED",
+          "frames": [
+            "Workload.updateInventory(Workload.java:24)",
+            "Workload$$Lambda/0x00007c82c4000c28.run(Unknown Source)",
+            "java.lang.Thread.runWith(java.base@21.0.13.1/Thread.java:1596)",
+            "java.lang.Thread.run(java.base@21.0.13.1/Thread.java:1583)"
+          ],
+          "examples": [
+            "http-nio-8080-exec-2",
+            "http-nio-8080-exec-3",
+            "http-nio-8080-exec-4",
+            "http-nio-8080-exec-5"
+          ]
+        },
+        {
+          "count": 2,
+          "state": "WAITING",
+          "frames": [
+            "jdk.internal.misc.Unsafe.park(java.base@21.0.13.1/Native Method)",
+            "java.util.concurrent.locks.LockSupport.park(java.base@21.0.13.1/LockSupport.java:221)",
+            "java.util.concurrent.locks.AbstractQueuedSynchronizer.acquire(java.base@21.0.13.1/AbstractQueuedSynchronizer.java:788)",
+            "java.util.concurrent.locks.AbstractQueuedSynchronizer.acquire(java.base@21.0.13.1/AbstractQueuedSynchronizer.java:1024)",
+            "java.util.concurrent.locks.ReentrantLock$Sync.lock(java.base@21.0.13.1/ReentrantLock.java:153)"
+          ],
+          "examples": [
+            "WebContainer : 1",
+            "WebContainer : 2"
+          ]
+        },
+        {
+          "count": 1,
+          "state": "TIMED_WAITING",
+          "frames": [
+            "java.lang.Thread.sleep0(java.base@21.0.13.1/Native Method)",
+            "java.lang.Thread.sleep(java.base@21.0.13.1/Thread.java:509)",
+            "Workload.main(Workload.java:84)"
+          ],
+          "examples": [
+            "main"
+          ]
+        },
+        {
+          "count": 1,
+          "state": "TIMED_WAITING",
+          "frames": [
+            "java.lang.Thread.sleep0(java.base@21.0.13.1/Native Method)",
+            "java.lang.Thread.sleep(java.base@21.0.13.1/Thread.java:509)",
+            "Workload.sleep(Workload.java:21)",
+            "Workload.holdInventory(Workload.java:23)",
+            "Workload$$Lambda/0x00007c82c4000a08.run(Unknown Source)"
+          ],
+          "examples": [
+            "http-nio-8080-exec-1"
+          ]
+        },
+        {
+          "count": 1,
+          "state": "RUNNABLE",
+          "frames": [
+            "Workload.spin(Workload.java:29)",
+            "Workload$$Lambda/0x00007c82c4002800.run(Unknown Source)",
+            "java.lang.Thread.runWith(java.base@21.0.13.1/Thread.java:1596)",
+            "java.lang.Thread.run(java.base@21.0.13.1/Thread.java:1583)"
+          ],
+          "examples": [
+            "scheduling-1"
+          ]
+        },
+        {
+          "count": 1,
+          "state": "TIMED_WAITING",
+          "frames": [
+            "java.lang.Thread.sleep0(java.base@21.0.13.1/Native Method)",
+            "java.lang.Thread.sleep(java.base@21.0.13.1/Thread.java:509)",
+            "Workload.sleep(Workload.java:21)",
+            "Workload.buildReport(Workload.java:33)",
+            "Workload$$Lambda/0x00007c82c4002a20.run(Unknown Source)"
+          ],
+          "examples": [
+            "reactor-http-nio-2"
+          ]
+        },
+        {
+          "count": 1,
+          "state": "BLOCKED",
+          "frames": [
+            "Workload.transferAB(Workload.java:25)",
+            "Workload$$Lambda/0x00007c82c4002c40.run(Unknown Source)",
+            "java.lang.Thread.runWith(java.base@21.0.13.1/Thread.java:1596)",
+            "java.lang.Thread.run(java.base@21.0.13.1/Thread.java:1583)"
+          ],
+          "examples": [
+            "default task-1"
+          ]
+        },
+        {
+          "count": 1,
+          "state": "BLOCKED",
+          "frames": [
+            "Workload.transferBA(Workload.java:26)",
+            "Workload$$Lambda/0x00007c82c4003210.run(Unknown Source)",
+            "java.lang.Thread.runWith(java.base@21.0.13.1/Thread.java:1596)",
+            "java.lang.Thread.run(java.base@21.0.13.1/Thread.java:1583)"
+          ],
+          "examples": [
+            "default task-2"
+          ]
+        },
+        {
+          "count": 1,
+          "state": "TIMED_WAITING",
+          "frames": [
+            "java.lang.Thread.sleep0(java.base@21.0.13.1/Native Method)",
+            "java.lang.Thread.sleep(java.base@21.0.13.1/Thread.java:509)",
+            "Workload.sleep(Workload.java:21)",
+            "Workload.processOrder(Workload.java:27)",
+            "Workload$$Lambda/0x00007c82c4003430.run(Unknown Source)"
+          ],
+          "examples": [
+            "WebContainer : 0"
+          ]
+        },
+        {
+          "count": 1,
+          "state": "TIMED_WAITING",
+          "frames": [
+            "java.lang.Thread.sleep0(java.base@21.0.13.1/Native Method)",
+            "java.lang.Thread.sleep(java.base@21.0.13.1/Thread.java:509)",
+            "Workload.sleep(Workload.java:21)",
+            "Workload.sharedReader(Workload.java:36)",
+            "Workload.lambda$main$0(Workload.java:67)"
+          ],
+          "examples": [
+            "default task-7"
+          ]
+        },
+        {
+          "count": 1,
+          "state": "TIMED_WAITING",
+          "frames": [
+            "java.lang.Thread.sleep0(java.base@21.0.13.1/Native Method)",
+            "java.lang.Thread.sleep(java.base@21.0.13.1/Thread.java:509)",
+            "Workload.sleep(Workload.java:21)",
+            "Workload.sharedReader(Workload.java:36)",
+            "Workload.lambda$main$1(Workload.java:68)"
+          ],
+          "examples": [
+            "default task-8"
+          ]
+        },
+        {
+          "count": 1,
+          "state": "TIMED_WAITING",
+          "frames": [
+            "java.lang.Thread.sleep0(java.base@21.0.13.1/Native Method)",
+            "java.lang.Thread.sleep(java.base@21.0.13.1/Thread.java:509)",
+            "Workload.sleep(Workload.java:21)",
+            "Workload.lambda$main$2(Workload.java:70)",
+            "Workload$$Lambda/0x00007c82c4006000.run(Unknown Source)"
+          ],
+          "examples": [
+            "worker"
+          ]
+        },
+        {
+          "count": 1,
+          "state": "TIMED_WAITING",
+          "frames": [
+            "java.lang.Thread.sleep0(java.base@21.0.13.1/Native Method)",
+            "java.lang.Thread.sleep(java.base@21.0.13.1/Thread.java:509)",
+            "Workload.sleep(Workload.java:21)",
+            "Workload.lambda$main$3(Workload.java:71)",
+            "Workload$$Lambda/0x00007c82c4006220.run(Unknown Source)"
+          ],
+          "examples": [
+            "worker"
+          ]
+        },
+        {
+          "count": 1,
+          "state": "TIMED_WAITING",
+          "frames": [
+            "java.lang.Thread.sleep0(java.base@21.0.13.1/Native Method)",
+            "java.lang.Thread.sleep(java.base@21.0.13.1/Thread.java:509)",
+            "Workload.sleep(Workload.java:21)",
+            "Workload.cacheLoader(Workload.java:43)",
+            "Workload$$Lambda/0x00007c82c4006880.run(Unknown Source)"
+          ],
+          "examples": [
+            "Default Executor-thread-3"
+          ]
+        }
+      ],
+      "contended_monitors": [
+        {
+          "monitor": "0x00000000f0a101d0",
+          "waiters": 4,
+          "examples": [
+            "http-nio-8080-exec-2",
+            "http-nio-8080-exec-3",
+            "http-nio-8080-exec-4",
+            "http-nio-8080-exec-5"
+          ],
+          "owner": "http-nio-8080-exec-1",
+          "class": "java.lang.Object",
+          "owner_state": "TIMED_WAITING",
+          "owner_frames": [
+            "java.lang.Thread.sleep0(java.base@21.0.13.1/Native Method)",
+            "java.lang.Thread.sleep(java.base@21.0.13.1/Thread.java:509)",
+            "Workload.sleep(Workload.java:21)"
+          ]
+        },
+        {
+          "monitor": "0x00000000f0a10350",
+          "waiters": 1,
+          "examples": [
+            "default task-1"
+          ],
+          "owner": "default task-2",
+          "class": "java.lang.Object",
+          "owner_state": "BLOCKED",
+          "owner_frames": [
+            "Workload.transferBA(Workload.java:26)",
+            "Workload$$Lambda/0x00007c82c4003210.run(Unknown Source)",
+            "java.lang.Thread.runWith(java.base@21.0.13.1/Thread.java:1596)"
+          ]
+        },
+        {
+          "monitor": "0x00000000f0a10ab0",
+          "waiters": 1,
+          "examples": [
+            "default task-2"
+          ],
+          "owner": "default task-1",
+          "class": "java.lang.Object",
+          "owner_state": "BLOCKED",
+          "owner_frames": [
+            "Workload.transferAB(Workload.java:25)",
+            "Workload$$Lambda/0x00007c82c4002c40.run(Unknown Source)",
+            "java.lang.Thread.runWith(java.base@21.0.13.1/Thread.java:1596)"
+          ]
+        }
+      ],
+      "parked_on": {
+        "java.util.concurrent.locks.ReentrantLock$NonfairSync": 2
+      },
+      "deadlocks": [
+        "Found one Java-level deadlock:\n=============================\n\"default task-1\":\n  waiting to lock monitor 0x00007c8270003160 (object 0x00000000f0a10350, a java.lang.Object),\n  which is held by \"default task-2\"\n\n\"default task-2\":\n  waiting to lock monitor 0x00007c8274001960 (object 0x00000000f0a10ab0, a java.lang.Object),\n  which is held by \"default task-1\"\n\nJava stack information for the threads listed above:\n===================================================\n\"default task-1\":\n\tat Workload.transferAB(Workload.java:25)\n\t- waiting to lock <0x00000000f0a10350> (a java.lang.Object)\n\t- locked <0x00000000f0a10ab0> (a java.lang.Object)\n\tat Workload$$Lambda/0x00007c82c4002c40.run(Unknown Source)\n\tat java.lang.Thread.runWith(java.base@21.0.13.1/Thread.java:1596)\n\tat java.lang.Thread.run(java.base@21.0.13.1/Thread.java:1583)\n\"default task-2\":\n\tat Workload.transferBA(Workload.java:26)\n\t- waiting to lock <0x00000000f0a10ab0> (a java.lang.Object)\n\t- locked <0x00000000f0a10350> (a java.lang.Object)\n\tat Workload$$Lambda/0x00007c82c4003210.run(Unknown Source)\n\tat java.lang.Thread.runWith(java.base@21.0.13.1/Thread.java:1596)\n\tat java.lang.Thread.run(java.base@21.0.13.1/Thread.java:1583)"
+      ]
+    },
+    {
+      "dump": "/f/jstack-2.txt",
+      "threads": 45,
+      "idle": 10,
+      "jvm_internal": 17,
+      "states": {
+        "TIMED_WAITING": 12,
+        "UNKNOWN": 10,
+        "RUNNABLE": 9,
+        "WAITING": 8,
+        "BLOCKED": 6
+      },
+      "pools": [
+        {
+          "pool": "http-nio-8080-exec",
+          "total": 5,
+          "states": {
+            "TIMED_WAITING": 1,
+            "BLOCKED": 4
+          }
+        },
+        {
+          "pool": "default task",
+          "total": 4,
+          "states": {
+            "BLOCKED": 2,
+            "TIMED_WAITING": 2
+          }
+        },
+        {
+          "pool": "WebContainer :",
+          "total": 3,
+          "states": {
+            "TIMED_WAITING": 1,
+            "WAITING": 2
+          }
+        },
+        {
+          "pool": "HikariPool-1 housekeeper",
+          "total": 3,
+          "states": {
+            "WAITING": 3
+          }
+        },
+        {
+          "pool": "ForkJoinPool-1-worker",
+          "total": 3,
+          "states": {
+            "WAITING": 2,
+            "TIMED_WAITING": 1
+          }
+        },
+        {
+          "pool": "worker",
+          "total": 2,
+          "states": {
+            "TIMED_WAITING": 2
+          }
+        },
+        {
+          "pool": "main",
+          "total": 1,
+          "states": {
+            "TIMED_WAITING": 1
+          }
+        },
+        {
+          "pool": "Reference Handler",
+          "total": 1,
+          "states": {
+            "RUNNABLE": 1
+          }
+        },
+        {
+          "pool": "Finalizer",
+          "total": 1,
+          "states": {
+            "WAITING": 1
+          }
+        },
+        {
+          "pool": "Common-Cleaner",
+          "total": 1,
+          "states": {
+            "TIMED_WAITING": 1
+          }
+        },
+        {
+          "pool": "scheduling",
+          "total": 1,
+          "states": {
+            "RUNNABLE": 1
+          }
+        },
+        {
+          "pool": "reactor-http-nio",
+          "total": 1,
+          "states": {
+            "TIMED_WAITING": 1
+          }
+        },
+        {
+          "pool": "Default Executor-thread",
+          "total": 1,
+          "states": {
+            "TIMED_WAITING": 1
+          }
+        },
+        {
+          "pool": "VirtualThread-unparker",
+          "total": 1,
+          "states": {
+            "TIMED_WAITING": 1
+          }
+        }
+      ],
+      "top_signatures": [
+        {
+          "count": 4,
+          "state": "BLOCKED",
+          "frames": [
+            "Workload.updateInventory(Workload.java:24)",
+            "Workload$$Lambda/0x00007c82c4000c28.run(Unknown Source)",
+            "java.lang.Thread.runWith(java.base@21.0.13.1/Thread.java:1596)",
+            "java.lang.Thread.run(java.base@21.0.13.1/Thread.java:1583)"
+          ],
+          "examples": [
+            "http-nio-8080-exec-2",
+            "http-nio-8080-exec-3",
+            "http-nio-8080-exec-4",
+            "http-nio-8080-exec-5"
+          ]
+        },
+        {
+          "count": 2,
+          "state": "WAITING",
+          "frames": [
+            "jdk.internal.misc.Unsafe.park(java.base@21.0.13.1/Native Method)",
+            "java.util.concurrent.locks.LockSupport.park(java.base@21.0.13.1/LockSupport.java:221)",
+            "java.util.concurrent.locks.AbstractQueuedSynchronizer.acquire(java.base@21.0.13.1/AbstractQueuedSynchronizer.java:788)",
+            "java.util.concurrent.locks.AbstractQueuedSynchronizer.acquire(java.base@21.0.13.1/AbstractQueuedSynchronizer.java:1024)",
+            "java.util.concurrent.locks.ReentrantLock$Sync.lock(java.base@21.0.13.1/ReentrantLock.java:153)"
+          ],
+          "examples": [
+            "WebContainer : 1",
+            "WebContainer : 2"
+          ]
+        },
+        {
+          "count": 1,
+          "state": "TIMED_WAITING",
+          "frames": [
+            "java.lang.Thread.sleep0(java.base@21.0.13.1/Native Method)",
+            "java.lang.Thread.sleep(java.base@21.0.13.1/Thread.java:509)",
+            "Workload.main(Workload.java:84)"
+          ],
+          "examples": [
+            "main"
+          ]
+        },
+        {
+          "count": 1,
+          "state": "TIMED_WAITING",
+          "frames": [
+            "java.lang.Thread.sleep0(java.base@21.0.13.1/Native Method)",
+            "java.lang.Thread.sleep(java.base@21.0.13.1/Thread.java:509)",
+            "Workload.sleep(Workload.java:21)",
+            "Workload.holdInventory(Workload.java:23)",
+            "Workload$$Lambda/0x00007c82c4000a08.run(Unknown Source)"
+          ],
+          "examples": [
+            "http-nio-8080-exec-1"
+          ]
+        },
+        {
+          "count": 1,
+          "state": "RUNNABLE",
+          "frames": [
+            "Workload.spin(Workload.java:29)",
+            "Workload$$Lambda/0x00007c82c4002800.run(Unknown Source)",
+            "java.lang.Thread.runWith(java.base@21.0.13.1/Thread.java:1596)",
+            "java.lang.Thread.run(java.base@21.0.13.1/Thread.java:1583)"
+          ],
+          "examples": [
+            "scheduling-1"
+          ]
+        },
+        {
+          "count": 1,
+          "state": "TIMED_WAITING",
+          "frames": [
+            "java.lang.Thread.sleep0(java.base@21.0.13.1/Native Method)",
+            "java.lang.Thread.sleep(java.base@21.0.13.1/Thread.java:509)",
+            "Workload.sleep(Workload.java:21)",
+            "Workload.buildReport(Workload.java:33)",
+            "Workload$$Lambda/0x00007c82c4002a20.run(Unknown Source)"
+          ],
+          "examples": [
+            "reactor-http-nio-2"
+          ]
+        },
+        {
+          "count": 1,
+          "state": "BLOCKED",
+          "frames": [
+            "Workload.transferAB(Workload.java:25)",
+            "Workload$$Lambda/0x00007c82c4002c40.run(Unknown Source)",
+            "java.lang.Thread.runWith(java.base@21.0.13.1/Thread.java:1596)",
+            "java.lang.Thread.run(java.base@21.0.13.1/Thread.java:1583)"
+          ],
+          "examples": [
+            "default task-1"
+          ]
+        },
+        {
+          "count": 1,
+          "state": "BLOCKED",
+          "frames": [
+            "Workload.transferBA(Workload.java:26)",
+            "Workload$$Lambda/0x00007c82c4003210.run(Unknown Source)",
+            "java.lang.Thread.runWith(java.base@21.0.13.1/Thread.java:1596)",
+            "java.lang.Thread.run(java.base@21.0.13.1/Thread.java:1583)"
+          ],
+          "examples": [
+            "default task-2"
+          ]
+        },
+        {
+          "count": 1,
+          "state": "TIMED_WAITING",
+          "frames": [
+            "java.lang.Thread.sleep0(java.base@21.0.13.1/Native Method)",
+            "java.lang.Thread.sleep(java.base@21.0.13.1/Thread.java:509)",
+            "Workload.sleep(Workload.java:21)",
+            "Workload.processOrder(Workload.java:27)",
+            "Workload$$Lambda/0x00007c82c4003430.run(Unknown Source)"
+          ],
+          "examples": [
+            "WebContainer : 0"
+          ]
+        },
+        {
+          "count": 1,
+          "state": "TIMED_WAITING",
+          "frames": [
+            "java.lang.Thread.sleep0(java.base@21.0.13.1/Native Method)",
+            "java.lang.Thread.sleep(java.base@21.0.13.1/Thread.java:509)",
+            "Workload.sleep(Workload.java:21)",
+            "Workload.sharedReader(Workload.java:36)",
+            "Workload.lambda$main$0(Workload.java:67)"
+          ],
+          "examples": [
+            "default task-7"
+          ]
+        },
+        {
+          "count": 1,
+          "state": "TIMED_WAITING",
+          "frames": [
+            "java.lang.Thread.sleep0(java.base@21.0.13.1/Native Method)",
+            "java.lang.Thread.sleep(java.base@21.0.13.1/Thread.java:509)",
+            "Workload.sleep(Workload.java:21)",
+            "Workload.sharedReader(Workload.java:36)",
+            "Workload.lambda$main$1(Workload.java:68)"
+          ],
+          "examples": [
+            "default task-8"
+          ]
+        },
+        {
+          "count": 1,
+          "state": "TIMED_WAITING",
+          "frames": [
+            "java.lang.Thread.sleep0(java.base@21.0.13.1/Native Method)",
+            "java.lang.Thread.sleep(java.base@21.0.13.1/Thread.java:509)",
+            "Workload.sleep(Workload.java:21)",
+            "Workload.lambda$main$2(Workload.java:70)",
+            "Workload$$Lambda/0x00007c82c4006000.run(Unknown Source)"
+          ],
+          "examples": [
+            "worker"
+          ]
+        },
+        {
+          "count": 1,
+          "state": "TIMED_WAITING",
+          "frames": [
+            "java.lang.Thread.sleep0(java.base@21.0.13.1/Native Method)",
+            "java.lang.Thread.sleep(java.base@21.0.13.1/Thread.java:509)",
+            "Workload.sleep(Workload.java:21)",
+            "Workload.lambda$main$3(Workload.java:71)",
+            "Workload$$Lambda/0x00007c82c4006220.run(Unknown Source)"
+          ],
+          "examples": [
+            "worker"
+          ]
+        },
+        {
+          "count": 1,
+          "state": "TIMED_WAITING",
+          "frames": [
+            "java.lang.Thread.sleep0(java.base@21.0.13.1/Native Method)",
+            "java.lang.Thread.sleep(java.base@21.0.13.1/Thread.java:509)",
+            "Workload.sleep(Workload.java:21)",
+            "Workload.cacheLoader(Workload.java:43)",
+            "Workload$$Lambda/0x00007c82c4006880.run(Unknown Source)"
+          ],
+          "examples": [
+            "Default Executor-thread-3"
+          ]
+        }
+      ],
+      "contended_monitors": [
+        {
+          "monitor": "0x00000000f0a101d0",
+          "waiters": 4,
+          "examples": [
+            "http-nio-8080-exec-2",
+            "http-nio-8080-exec-3",
+            "http-nio-8080-exec-4",
+            "http-nio-8080-exec-5"
+          ],
+          "owner": "http-nio-8080-exec-1",
+          "class": "java.lang.Object",
+          "owner_state": "TIMED_WAITING",
+          "owner_frames": [
+            "java.lang.Thread.sleep0(java.base@21.0.13.1/Native Method)",
+            "java.lang.Thread.sleep(java.base@21.0.13.1/Thread.java:509)",
+            "Workload.sleep(Workload.java:21)"
+          ]
+        },
+        {
+          "monitor": "0x00000000f0a10350",
+          "waiters": 1,
+          "examples": [
+            "default task-1"
+          ],
+          "owner": "default task-2",
+          "class": "java.lang.Object",
+          "owner_state": "BLOCKED",
+          "owner_frames": [
+            "Workload.transferBA(Workload.java:26)",
+            "Workload$$Lambda/0x00007c82c4003210.run(Unknown Source)",
+            "java.lang.Thread.runWith(java.base@21.0.13.1/Thread.java:1596)"
+          ]
+        },
+        {
+          "monitor": "0x00000000f0a10ab0",
+          "waiters": 1,
+          "examples": [
+            "default task-2"
+          ],
+          "owner": "default task-1",
+          "class": "java.lang.Object",
+          "owner_state": "BLOCKED",
+          "owner_frames": [
+            "Workload.transferAB(Workload.java:25)",
+            "Workload$$Lambda/0x00007c82c4002c40.run(Unknown Source)",
+            "java.lang.Thread.runWith(java.base@21.0.13.1/Thread.java:1596)"
+          ]
+        }
+      ],
+      "parked_on": {
+        "java.util.concurrent.locks.ReentrantLock$NonfairSync": 2
+      },
+      "deadlocks": [
+        "Found one Java-level deadlock:\n=============================\n\"default task-1\":\n  waiting to lock monitor 0x00007c8270003160 (object 0x00000000f0a10350, a java.lang.Object),\n  which is held by \"default task-2\"\n\n\"default task-2\":\n  waiting to lock monitor 0x00007c8274001960 (object 0x00000000f0a10ab0, a java.lang.Object),\n  which is held by \"default task-1\"\n\nJava stack information for the threads listed above:\n===================================================\n\"default task-1\":\n\tat Workload.transferAB(Workload.java:25)\n\t- waiting to lock <0x00000000f0a10350> (a java.lang.Object)\n\t- locked <0x00000000f0a10ab0> (a java.lang.Object)\n\tat Workload$$Lambda/0x00007c82c4002c40.run(Unknown Source)\n\tat java.lang.Thread.runWith(java.base@21.0.13.1/Thread.java:1596)\n\tat java.lang.Thread.run(java.base@21.0.13.1/Thread.java:1583)\n\"default task-2\":\n\tat Workload.transferBA(Workload.java:26)\n\t- waiting to lock <0x00000000f0a10ab0> (a java.lang.Object)\n\t- locked <0x00000000f0a10350> (a java.lang.Object)\n\tat Workload$$Lambda/0x00007c82c4003210.run(Unknown Source)\n\tat java.lang.Thread.runWith(java.base@21.0.13.1/Thread.java:1596)\n\tat java.lang.Thread.run(java.base@21.0.13.1/Thread.java:1583)"
+      ]
+    },
+    {
+      "dump": "/f/jstack-3.txt",
+      "threads": 45,
+      "idle": 10,
+      "jvm_internal": 17,
+      "states": {
+        "TIMED_WAITING": 12,
+        "UNKNOWN": 10,
+        "RUNNABLE": 9,
+        "WAITING": 8,
+        "BLOCKED": 6
+      },
+      "pools": [
+        {
+          "pool": "http-nio-8080-exec",
+          "total": 5,
+          "states": {
+            "TIMED_WAITING": 1,
+            "BLOCKED": 4
+          }
+        },
+        {
+          "pool": "default task",
+          "total": 4,
+          "states": {
+            "BLOCKED": 2,
+            "TIMED_WAITING": 2
+          }
+        },
+        {
+          "pool": "WebContainer :",
+          "total": 3,
+          "states": {
+            "TIMED_WAITING": 1,
+            "WAITING": 2
+          }
+        },
+        {
+          "pool": "HikariPool-1 housekeeper",
+          "total": 3,
+          "states": {
+            "WAITING": 3
+          }
+        },
+        {
+          "pool": "ForkJoinPool-1-worker",
+          "total": 3,
+          "states": {
+            "WAITING": 2,
+            "TIMED_WAITING": 1
+          }
+        },
+        {
+          "pool": "worker",
+          "total": 2,
+          "states": {
+            "TIMED_WAITING": 2
+          }
+        },
+        {
+          "pool": "main",
+          "total": 1,
+          "states": {
+            "TIMED_WAITING": 1
+          }
+        },
+        {
+          "pool": "Reference Handler",
+          "total": 1,
+          "states": {
+            "RUNNABLE": 1
+          }
+        },
+        {
+          "pool": "Finalizer",
+          "total": 1,
+          "states": {
+            "WAITING": 1
+          }
+        },
+        {
+          "pool": "Common-Cleaner",
+          "total": 1,
+          "states": {
+            "TIMED_WAITING": 1
+          }
+        },
+        {
+          "pool": "scheduling",
+          "total": 1,
+          "states": {
+            "RUNNABLE": 1
+          }
+        },
+        {
+          "pool": "reactor-http-nio",
+          "total": 1,
+          "states": {
+            "TIMED_WAITING": 1
+          }
+        },
+        {
+          "pool": "Default Executor-thread",
+          "total": 1,
+          "states": {
+            "TIMED_WAITING": 1
+          }
+        },
+        {
+          "pool": "VirtualThread-unparker",
+          "total": 1,
+          "states": {
+            "TIMED_WAITING": 1
+          }
+        }
+      ],
+      "top_signatures": [
+        {
+          "count": 4,
+          "state": "BLOCKED",
+          "frames": [
+            "Workload.updateInventory(Workload.java:24)",
+            "Workload$$Lambda/0x00007c82c4000c28.run(Unknown Source)",
+            "java.lang.Thread.runWith(java.base@21.0.13.1/Thread.java:1596)",
+            "java.lang.Thread.run(java.base@21.0.13.1/Thread.java:1583)"
+          ],
+          "examples": [
+            "http-nio-8080-exec-2",
+            "http-nio-8080-exec-3",
+            "http-nio-8080-exec-4",
+            "http-nio-8080-exec-5"
+          ]
+        },
+        {
+          "count": 2,
+          "state": "WAITING",
+          "frames": [
+            "jdk.internal.misc.Unsafe.park(java.base@21.0.13.1/Native Method)",
+            "java.util.concurrent.locks.LockSupport.park(java.base@21.0.13.1/LockSupport.java:221)",
+            "java.util.concurrent.locks.AbstractQueuedSynchronizer.acquire(java.base@21.0.13.1/AbstractQueuedSynchronizer.java:788)",
+            "java.util.concurrent.locks.AbstractQueuedSynchronizer.acquire(java.base@21.0.13.1/AbstractQueuedSynchronizer.java:1024)",
+            "java.util.concurrent.locks.ReentrantLock$Sync.lock(java.base@21.0.13.1/ReentrantLock.java:153)"
+          ],
+          "examples": [
+            "WebContainer : 1",
+            "WebContainer : 2"
+          ]
+        },
+        {
+          "count": 1,
+          "state": "TIMED_WAITING",
+          "frames": [
+            "java.lang.Thread.sleep0(java.base@21.0.13.1/Native Method)",
+            "java.lang.Thread.sleep(java.base@21.0.13.1/Thread.java:509)",
+            "Workload.main(Workload.java:84)"
+          ],
+          "examples": [
+            "main"
+          ]
+        },
+        {
+          "count": 1,
+          "state": "TIMED_WAITING",
+          "frames": [
+            "java.lang.Thread.sleep0(java.base@21.0.13.1/Native Method)",
+            "java.lang.Thread.sleep(java.base@21.0.13.1/Thread.java:509)",
+            "Workload.sleep(Workload.java:21)",
+            "Workload.holdInventory(Workload.java:23)",
+            "Workload$$Lambda/0x00007c82c4000a08.run(Unknown Source)"
+          ],
+          "examples": [
+            "http-nio-8080-exec-1"
+          ]
+        },
+        {
+          "count": 1,
+          "state": "RUNNABLE",
+          "frames": [
+            "Workload.spin(Workload.java:29)",
+            "Workload$$Lambda/0x00007c82c4002800.run(Unknown Source)",
+            "java.lang.Thread.runWith(java.base@21.0.13.1/Thread.java:1596)",
+            "java.lang.Thread.run(java.base@21.0.13.1/Thread.java:1583)"
+          ],
+          "examples": [
+            "scheduling-1"
+          ]
+        },
+        {
+          "count": 1,
+          "state": "TIMED_WAITING",
+          "frames": [
+            "java.lang.Thread.sleep0(java.base@21.0.13.1/Native Method)",
+            "java.lang.Thread.sleep(java.base@21.0.13.1/Thread.java:509)",
+            "Workload.sleep(Workload.java:21)",
+            "Workload.buildReport(Workload.java:33)",
+            "Workload$$Lambda/0x00007c82c4002a20.run(Unknown Source)"
+          ],
+          "examples": [
+            "reactor-http-nio-2"
+          ]
+        },
+        {
+          "count": 1,
+          "state": "BLOCKED",
+          "frames": [
+            "Workload.transferAB(Workload.java:25)",
+            "Workload$$Lambda/0x00007c82c4002c40.run(Unknown Source)",
+            "java.lang.Thread.runWith(java.base@21.0.13.1/Thread.java:1596)",
+            "java.lang.Thread.run(java.base@21.0.13.1/Thread.java:1583)"
+          ],
+          "examples": [
+            "default task-1"
+          ]
+        },
+        {
+          "count": 1,
+          "state": "BLOCKED",
+          "frames": [
+            "Workload.transferBA(Workload.java:26)",
+            "Workload$$Lambda/0x00007c82c4003210.run(Unknown Source)",
+            "java.lang.Thread.runWith(java.base@21.0.13.1/Thread.java:1596)",
+            "java.lang.Thread.run(java.base@21.0.13.1/Thread.java:1583)"
+          ],
+          "examples": [
+            "default task-2"
+          ]
+        },
+        {
+          "count": 1,
+          "state": "TIMED_WAITING",
+          "frames": [
+            "java.lang.Thread.sleep0(java.base@21.0.13.1/Native Method)",
+            "java.lang.Thread.sleep(java.base@21.0.13.1/Thread.java:509)",
+            "Workload.sleep(Workload.java:21)",
+            "Workload.processOrder(Workload.java:27)",
+            "Workload$$Lambda/0x00007c82c4003430.run(Unknown Source)"
+          ],
+          "examples": [
+            "WebContainer : 0"
+          ]
+        },
+        {
+          "count": 1,
+          "state": "TIMED_WAITING",
+          "frames": [
+            "java.lang.Thread.sleep0(java.base@21.0.13.1/Native Method)",
+            "java.lang.Thread.sleep(java.base@21.0.13.1/Thread.java:509)",
+            "Workload.sleep(Workload.java:21)",
+            "Workload.sharedReader(Workload.java:36)",
+            "Workload.lambda$main$0(Workload.java:67)"
+          ],
+          "examples": [
+            "default task-7"
+          ]
+        },
+        {
+          "count": 1,
+          "state": "TIMED_WAITING",
+          "frames": [
+            "java.lang.Thread.sleep0(java.base@21.0.13.1/Native Method)",
+            "java.lang.Thread.sleep(java.base@21.0.13.1/Thread.java:509)",
+            "Workload.sleep(Workload.java:21)",
+            "Workload.sharedReader(Workload.java:36)",
+            "Workload.lambda$main$1(Workload.java:68)"
+          ],
+          "examples": [
+            "default task-8"
+          ]
+        },
+        {
+          "count": 1,
+          "state": "TIMED_WAITING",
+          "frames": [
+            "java.lang.Thread.sleep0(java.base@21.0.13.1/Native Method)",
+            "java.lang.Thread.sleep(java.base@21.0.13.1/Thread.java:509)",
+            "Workload.sleep(Workload.java:21)",
+            "Workload.lambda$main$2(Workload.java:70)",
+            "Workload$$Lambda/0x00007c82c4006000.run(Unknown Source)"
+          ],
+          "examples": [
+            "worker"
+          ]
+        },
+        {
+          "count": 1,
+          "state": "TIMED_WAITING",
+          "frames": [
+            "java.lang.Thread.sleep0(java.base@21.0.13.1/Native Method)",
+            "java.lang.Thread.sleep(java.base@21.0.13.1/Thread.java:509)",
+            "Workload.sleep(Workload.java:21)",
+            "Workload.lambda$main$3(Workload.java:71)",
+            "Workload$$Lambda/0x00007c82c4006220.run(Unknown Source)"
+          ],
+          "examples": [
+            "worker"
+          ]
+        },
+        {
+          "count": 1,
+          "state": "TIMED_WAITING",
+          "frames": [
+            "java.lang.Thread.sleep0(java.base@21.0.13.1/Native Method)",
+            "java.lang.Thread.sleep(java.base@21.0.13.1/Thread.java:509)",
+            "Workload.sleep(Workload.java:21)",
+            "Workload.cacheLoader(Workload.java:43)",
+            "Workload$$Lambda/0x00007c82c4006880.run(Unknown Source)"
+          ],
+          "examples": [
+            "Default Executor-thread-3"
+          ]
+        }
+      ],
+      "contended_monitors": [
+        {
+          "monitor": "0x00000000f0a101d0",
+          "waiters": 4,
+          "examples": [
+            "http-nio-8080-exec-2",
+            "http-nio-8080-exec-3",
+            "http-nio-8080-exec-4",
+            "http-nio-8080-exec-5"
+          ],
+          "owner": "http-nio-8080-exec-1",
+          "class": "java.lang.Object",
+          "owner_state": "TIMED_WAITING",
+          "owner_frames": [
+            "java.lang.Thread.sleep0(java.base@21.0.13.1/Native Method)",
+            "java.lang.Thread.sleep(java.base@21.0.13.1/Thread.java:509)",
+            "Workload.sleep(Workload.java:21)"
+          ]
+        },
+        {
+          "monitor": "0x00000000f0a10350",
+          "waiters": 1,
+          "examples": [
+            "default task-1"
+          ],
+          "owner": "default task-2",
+          "class": "java.lang.Object",
+          "owner_state": "BLOCKED",
+          "owner_frames": [
+            "Workload.transferBA(Workload.java:26)",
+            "Workload$$Lambda/0x00007c82c4003210.run(Unknown Source)",
+            "java.lang.Thread.runWith(java.base@21.0.13.1/Thread.java:1596)"
+          ]
+        },
+        {
+          "monitor": "0x00000000f0a10ab0",
+          "waiters": 1,
+          "examples": [
+            "default task-2"
+          ],
+          "owner": "default task-1",
+          "class": "java.lang.Object",
+          "owner_state": "BLOCKED",
+          "owner_frames": [
+            "Workload.transferAB(Workload.java:25)",
+            "Workload$$Lambda/0x00007c82c4002c40.run(Unknown Source)",
+            "java.lang.Thread.runWith(java.base@21.0.13.1/Thread.java:1596)"
+          ]
+        }
+      ],
+      "parked_on": {
+        "java.util.concurrent.locks.ReentrantLock$NonfairSync": 2
+      },
+      "deadlocks": [
+        "Found one Java-level deadlock:\n=============================\n\"default task-1\":\n  waiting to lock monitor 0x00007c8270003160 (object 0x00000000f0a10350, a java.lang.Object),\n  which is held by \"default task-2\"\n\n\"default task-2\":\n  waiting to lock monitor 0x00007c8274001960 (object 0x00000000f0a10ab0, a java.lang.Object),\n  which is held by \"default task-1\"\n\nJava stack information for the threads listed above:\n===================================================\n\"default task-1\":\n\tat Workload.transferAB(Workload.java:25)\n\t- waiting to lock <0x00000000f0a10350> (a java.lang.Object)\n\t- locked <0x00000000f0a10ab0> (a java.lang.Object)\n\tat Workload$$Lambda/0x00007c82c4002c40.run(Unknown Source)\n\tat java.lang.Thread.runWith(java.base@21.0.13.1/Thread.java:1596)\n\tat java.lang.Thread.run(java.base@21.0.13.1/Thread.java:1583)\n\"default task-2\":\n\tat Workload.transferBA(Workload.java:26)\n\t- waiting to lock <0x00000000f0a10ab0> (a java.lang.Object)\n\t- locked <0x00000000f0a10350> (a java.lang.Object)\n\tat Workload$$Lambda/0x00007c82c4003210.run(Unknown Source)\n\tat java.lang.Thread.runWith(java.base@21.0.13.1/Thread.java:1596)\n\tat java.lang.Thread.run(java.base@21.0.13.1/Thread.java:1583)"
+      ]
+    }
+  ],
+  "across": {
+    "thread_counts": [
+      45,
+      45,
+      45
+    ],
+    "stuck_non_idle": [
+      {
+        "thread": "default task-1",
+        "state": "BLOCKED",
+        "frames": [
+          "Workload.transferAB(Workload.java:25)",
+          "Workload$$Lambda/0x00007c82c4002c40.run(Unknown Source)",
+          "java.lang.Thread.runWith(java.base@21.0.13.1/Thread.java:1596)"
+        ],
+        "dumps": 3
+      },
+      {
+        "thread": "default task-2",
+        "state": "BLOCKED",
+        "frames": [
+          "Workload.transferBA(Workload.java:26)",
+          "Workload$$Lambda/0x00007c82c4003210.run(Unknown Source)",
+          "java.lang.Thread.runWith(java.base@21.0.13.1/Thread.java:1596)"
+        ],
+        "dumps": 3
+      },
+      {
+        "thread": "http-nio-8080-exec-2",
+        "state": "BLOCKED",
+        "frames": [
+          "Workload.updateInventory(Workload.java:24)",
+          "Workload$$Lambda/0x00007c82c4000c28.run(Unknown Source)",
+          "java.lang.Thread.runWith(java.base@21.0.13.1/Thread.java:1596)"
+        ],
+        "dumps": 3
+      },
+      {
+        "thread": "http-nio-8080-exec-3",
+        "state": "BLOCKED",
+        "frames": [
+          "Workload.updateInventory(Workload.java:24)",
+          "Workload$$Lambda/0x00007c82c4000c28.run(Unknown Source)",
+          "java.lang.Thread.runWith(java.base@21.0.13.1/Thread.java:1596)"
+        ],
+        "dumps": 3
+      },
+      {
+        "thread": "http-nio-8080-exec-4",
+        "state": "BLOCKED",
+        "frames": [
+          "Workload.updateInventory(Workload.java:24)",
+          "Workload$$Lambda/0x00007c82c4000c28.run(Unknown Source)",
+          "java.lang.Thread.runWith(java.base@21.0.13.1/Thread.java:1596)"
+        ],
+        "dumps": 3
+      },
+      {
+        "thread": "http-nio-8080-exec-5",
+        "state": "BLOCKED",
+        "frames": [
+          "Workload.updateInventory(Workload.java:24)",
+          "Workload$$Lambda/0x00007c82c4000c28.run(Unknown Source)",
+          "java.lang.Thread.runWith(java.base@21.0.13.1/Thread.java:1596)"
+        ],
+        "dumps": 3
+      },
+      {
+        "thread": "scheduling-1",
+        "state": "RUNNABLE",
+        "frames": [
+          "Workload.spin(Workload.java:29)",
+          "Workload$$Lambda/0x00007c82c4002800.run(Unknown Source)",
+          "java.lang.Thread.runWith(java.base@21.0.13.1/Thread.java:1596)"
+        ],
+        "dumps": 3
+      },
+      {
+        "thread": "Default Executor-thread-3",
+        "state": "TIMED_WAITING",
+        "frames": [
+          "java.lang.Thread.sleep0(java.base@21.0.13.1/Native Method)",
+          "java.lang.Thread.sleep(java.base@21.0.13.1/Thread.java:509)",
+          "Workload.sleep(Workload.java:21)"
+        ],
+        "dumps": 3
+      },
+      {
+        "thread": "WebContainer : 0",
+        "state": "TIMED_WAITING",
+        "frames": [
+          "java.lang.Thread.sleep0(java.base@21.0.13.1/Native Method)",
+          "java.lang.Thread.sleep(java.base@21.0.13.1/Thread.java:509)",
+          "Workload.sleep(Workload.java:21)"
+        ],
+        "dumps": 3
+      },
+      {
+        "thread": "default task-7",
+        "state": "TIMED_WAITING",
+        "frames": [
+          "java.lang.Thread.sleep0(java.base@21.0.13.1/Native Method)",
+          "java.lang.Thread.sleep(java.base@21.0.13.1/Thread.java:509)",
+          "Workload.sleep(Workload.java:21)"
+        ],
+        "dumps": 3
+      },
+      {
+        "thread": "default task-8",
+        "state": "TIMED_WAITING",
+        "frames": [
+          "java.lang.Thread.sleep0(java.base@21.0.13.1/Native Method)",
+          "java.lang.Thread.sleep(java.base@21.0.13.1/Thread.java:509)",
+          "Workload.sleep(Workload.java:21)"
+        ],
+        "dumps": 3
+      },
+      {
+        "thread": "http-nio-8080-exec-1",
+        "state": "TIMED_WAITING",
+        "frames": [
+          "java.lang.Thread.sleep0(java.base@21.0.13.1/Native Method)",
+          "java.lang.Thread.sleep(java.base@21.0.13.1/Thread.java:509)",
+          "Workload.sleep(Workload.java:21)"
+        ],
+        "dumps": 3
+      },
+      {
+        "thread": "main",
+        "state": "TIMED_WAITING",
+        "frames": [
+          "java.lang.Thread.sleep0(java.base@21.0.13.1/Native Method)",
+          "java.lang.Thread.sleep(java.base@21.0.13.1/Thread.java:509)",
+          "Workload.main(Workload.java:84)"
+        ],
+        "dumps": 3
+      },
+      {
+        "thread": "reactor-http-nio-2",
+        "state": "TIMED_WAITING",
+        "frames": [
+          "java.lang.Thread.sleep0(java.base@21.0.13.1/Native Method)",
+          "java.lang.Thread.sleep(java.base@21.0.13.1/Thread.java:509)",
+          "Workload.sleep(Workload.java:21)"
+        ],
+        "dumps": 3
+      },
+      {
+        "thread": "worker",
+        "state": "TIMED_WAITING",
+        "frames": [
+          "java.lang.Thread.sleep0(java.base@21.0.13.1/Native Method)",
+          "java.lang.Thread.sleep(java.base@21.0.13.1/Thread.java:509)",
+          "Workload.sleep(Workload.java:21)"
+        ],
+        "dumps": 3
+      },
+      {
+        "thread": "WebContainer : 1",
+        "state": "WAITING",
+        "frames": [
+          "jdk.internal.misc.Unsafe.park(java.base@21.0.13.1/Native Method)",
+          "java.util.concurrent.locks.LockSupport.park(java.base@21.0.13.1/LockSupport.java:221)",
+          "java.util.concurrent.locks.AbstractQueuedSynchronizer.acquire(java.base@21.0.13.1/AbstractQueuedSynchronizer.java:788)"
+        ],
+        "dumps": 3
+      },
+      {
+        "thread": "WebContainer : 2",
+        "state": "WAITING",
+        "frames": [
+          "jdk.internal.misc.Unsafe.park(java.base@21.0.13.1/Native Method)",
+          "java.util.concurrent.locks.LockSupport.park(java.base@21.0.13.1/LockSupport.java:221)",
+          "java.util.concurrent.locks.AbstractQueuedSynchronizer.acquire(java.base@21.0.13.1/AbstractQueuedSynchronizer.java:788)"
+        ],
+        "dumps": 3
+      }
+    ],
+    "stuck_total": 17,
+    "top_cpu_delta": [
+      {
+        "thread": "scheduling-1",
+        "cpu_delta_ms": 4617.8,
+        "state": "RUNNABLE",
+        "frames": [
+          "Workload.spin(Workload.java:29)",
+          "Workload$$Lambda/0x00007c82c4002800.run(Unknown Source)",
+          "java.lang.Thread.runWith(java.base@21.0.13.1/Thread.java:1596)"
+        ]
+      },
+      {
+        "thread": "Default Executor-thread-3",
+        "cpu_delta_ms": 20.7,
+        "state": "TIMED_WAITING",
+        "frames": [
+          "java.lang.Thread.sleep0(java.base@21.0.13.1/Native Method)",
+          "java.lang.Thread.sleep(java.base@21.0.13.1/Thread.java:509)",
+          "Workload.sleep(Workload.java:21)"
+        ]
+      },
+      {
+        "thread": "C2 CompilerThread0",
+        "cpu_delta_ms": 20.4,
+        "state": "RUNNABLE",
+        "frames": []
+      },
+      {
+        "thread": "VM Thread",
+        "cpu_delta_ms": 9.2,
+        "state": "UNKNOWN",
+        "frames": []
+      },
+      {
+        "thread": "GC Thread#3",
+        "cpu_delta_ms": 7.6,
+        "state": "UNKNOWN",
+        "frames": []
+      },
+      {
+        "thread": "GC Thread#2",
+        "cpu_delta_ms": 7.5,
+        "state": "UNKNOWN",
+        "frames": []
+      },
+      {
+        "thread": "GC Thread#1",
+        "cpu_delta_ms": 7.5,
+        "state": "UNKNOWN",
+        "frames": []
+      },
+      {
+        "thread": "G1 Refine#0",
+        "cpu_delta_ms": 3.9,
+        "state": "UNKNOWN",
+        "frames": []
+      },
+      {
+        "thread": "VM Periodic Task Thread",
+        "cpu_delta_ms": 3.4,
+        "state": "UNKNOWN",
+        "frames": []
+      },
+      {
+        "thread": "Monitor Deflation Thread",
+        "cpu_delta_ms": 0.6,
+        "state": "RUNNABLE",
+        "frames": []
+      },
+      {
+        "thread": "Attach Listener",
+        "cpu_delta_ms": 0.4,
+        "state": "RUNNABLE",
+        "frames": []
+      },
+      {
+        "thread": "http-nio-8080-exec-2",
+        "cpu_delta_ms": 0.2,
+        "state": "BLOCKED",
+        "frames": [
+          "Workload.updateInventory(Workload.java:24)",
+          "Workload$$Lambda/0x00007c82c4000c28.run(Unknown Source)",
+          "java.lang.Thread.runWith(java.base@21.0.13.1/Thread.java:1596)"
+        ]
+      },
+      {
+        "thread": "G1 Service",
+        "cpu_delta_ms": 0.2,
+        "state": "UNKNOWN",
+        "frames": []
+      },
+      {
+        "thread": "Service Thread",
+        "cpu_delta_ms": 0.1,
+        "state": "RUNNABLE",
+        "frames": []
+      },
+      {
+        "thread": "default task-1",
+        "cpu_delta_ms": 0.1,
+        "state": "BLOCKED",
+        "frames": [
+          "Workload.transferAB(Workload.java:25)",
+          "Workload$$Lambda/0x00007c82c4002c40.run(Unknown Source)",
+          "java.lang.Thread.runWith(java.base@21.0.13.1/Thread.java:1596)"
+        ]
+      },
+      {
+        "thread": "default task-2",
+        "cpu_delta_ms": 0.1,
+        "state": "BLOCKED",
+        "frames": [
+          "Workload.transferBA(Workload.java:26)",
+          "Workload$$Lambda/0x00007c82c4003210.run(Unknown Source)",
+          "java.lang.Thread.runWith(java.base@21.0.13.1/Thread.java:1596)"
+        ]
+      },
+      {
+        "thread": "GC Thread#0",
+        "cpu_delta_ms": 0.1,
+        "state": "UNKNOWN",
+        "frames": []
+      },
+      {
+        "thread": "C1 CompilerThread0",
+        "cpu_delta_ms": 0.0,
+        "state": "RUNNABLE",
+        "frames": []
+      }
+    ]
+  }
+}

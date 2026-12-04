@@ -1,0 +1,18 @@
+{
+  "id": "jboss-eap",
+  "label": "JBoss EAP / WildFly",
+  "validatedOn": "sintético (nomes de thread imitados em Workload.java)",
+  "signals": [
+    { "thread": "^default task-\\d+$", "weight": 3, "reason": "worker padrão do Undertow/EJB no EAP" },
+    { "thread": "^(MSC service thread .*|ServerService Thread Pool .*)$", "weight": 3, "reason": "threads do núcleo do WildFly" },
+    { "frame": "^org\\.jboss\\.", "weight": 3, "reason": "frames do JBoss" }
+  ],
+  "pools": [
+    { "pattern": "^default task-\\d+$", "role": "request-worker", "reason": "subsystem io, worker 'default' (task-max-threads)" },
+    { "pattern": "^default I/O-\\d+$", "role": "event-loop", "reason": "XNIO I/O thread: não pode bloquear" },
+    { "pattern": "^EJB default - \\d+$", "role": "executor", "reason": "pool de EJB assíncrono" },
+    { "pattern": "^(MSC service thread .*|ServerService Thread Pool .*|Transaction Reaper.*|Periodic Recovery|management I/O-\\d+|management-handler-thread - \\d+)$", "role": "app-server-internal", "reason": "infraestrutura do servidor" },
+    { "pattern": "^(EE-ManagedExecutorService-.*|EE-ManagedScheduledExecutorService-.*)$", "role": "executor", "reason": "executores gerenciados Jakarta EE" },
+    { "pattern": "^(Thread-\\d+ \\(ActiveMQ-.*|ActiveMQ-.*)$", "role": "messaging", "reason": "Artemis / ActiveMQ" }
+  ]
+}

@@ -1,0 +1,88 @@
+// Docker runner: one throwaway container per job, original mounted read-only, no network, outputs only in the
+// case's private work dir. Arguments are passed as an array (no shell on the host).
+import { spawn } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import { fileURLToPath } from 'node:url';
+
+const CONTEXT = path.join(path.dirname(fileURLToPath(import.meta.url)), 'docker');
+const CONTEXT_FILES = ['Dockerfile', 'run-mat.sh', 'run-phd.sh', 'jda.xml', 'phd.cmds'];
+
+export function run(cmd, args, { timeoutMs = 60000, onLine, signal } = {}) {
+  return new Promise((resolve) => {
+    let out = '';
+    let err = '';
+    let done = false;
+    const p = spawn(cmd, args, { windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
+    const t = timeoutMs ? setTimeout(() => { try { p.kill(); } catch { /* ignore */ } }, timeoutMs) : null;
+    const onAbort = () => { try { p.kill(); } catch { /* ignore */ } };
+    signal?.addEventListener('abort', onAbort, { once: true });
+    const feed = (chunk) => {
+      out += chunk;
+      if (onLine) for (const l of chunk.split(/\r?\n/)) if (l.trim()) onLine(l);
+      if (out.length > 1e6) out = out.slice(-5e5);
+    };
+    p.stdout.setEncoding('utf8').on('data', feed);
+    p.stderr.setEncoding('utf8').on('data', (c) => { err += c; if (err.length > 1e6) err = err.slice(-5e5); });
+    const fin = (code) => { if (done) return; done = true; if (t) clearTimeout(t); signal?.removeEventListener('abort', onAbort); resolve({ code, out, err }); };
+    p.on('error', (e) => fin(e.code === 'ENOENT' ? 127 : 1));
+    p.on('close', fin);
+  });
+}
+
+export function contextReady() { return CONTEXT_FILES.every((f) => fs.existsSync(path.join(CONTEXT, f))); }
+
+export function imageTag() {
+  const h = crypto.createHash('sha256');
+  for (const f of CONTEXT_FILES) h.update(fs.readFileSync(path.join(CONTEXT, f)));
+  return `jda-mat:1.17-${h.digest('hex').slice(0, 10)}`;
+}
+
+export async function dockerInfo() {
+  const r = await run('docker', ['info', '--format', '{{.MemTotal}} {{.NCPU}} {{.OSType}}'], { timeoutMs: 20000 });
+  if (r.code !== 0) return { available: false, reason: r.code === 127 ? 'docker não encontrado no PATH' : 'Docker não respondeu (o Docker Desktop está aberto?)' };
+  const [mem, cpus, os] = r.out.trim().split(/\s+/);
+  return { available: true, memTotal: Number(mem) || null, cpus: Number(cpus) || null, osType: os };
+}
+
+export async function ensureImage({ onLine, signal } = {}) {
+  if (!contextReady()) throw Object.assign(new Error('Motor de heap não instalado: faltam os arquivos de heap/docker (Dockerfile e scripts).'), { code: 'engine_missing' });
+  const tag = imageTag();
+  const i = await run('docker', ['image', 'inspect', '--format', '{{.Id}}', tag], { timeoutMs: 20000 });
+  if (i.code === 0) return tag;
+  onLine?.('JDA-PHASE build-image');
+  const b = await run('docker', ['build', '--label', 'jda=1', '-t', tag, CONTEXT], { timeoutMs: 30 * 60000, onLine, signal });
+  if (b.code !== 0) throw Object.assign(new Error('falha ao construir a imagem do motor: ' + (b.err || b.out).slice(-600)), { code: 'engine_build' });
+  return tag;
+}
+
+export function containerName(jobId) { return `jda-${jobId}`.replace(/[^a-zA-Z0-9_.-]/g, '-'); }
+
+export async function removeContainer(name) { await run('docker', ['rm', '-f', name], { timeoutMs: 30000 }); }
+
+/** kind: 'hprof' | 'phd'. inputPath: real path of the original (read-only mount). */
+export async function runEngine({ jobId, kind, inputPath, outDir, xmx, memLimitBytes, onLine, signal }) {
+  if (!/^\d+[mg]$/.test(xmx)) throw Object.assign(new Error('xmx inválido'), { code: 'invalid_input' });
+  const tag = await ensureImage({ onLine, signal });
+  const name = containerName(jobId);
+  const args = ['run', '--rm', '--name', name, '--label', 'jda=1', '--label', `jda.job=${jobId}`, '--network', 'none',
+    '--memory', String(memLimitBytes), '-v', `${inputPath}:/in/input:ro`, '-v', `${outDir}:/out`];
+  if (process.platform !== 'win32' && typeof process.getuid === 'function') args.push('--user', `${process.getuid()}:${process.getgid()}`);
+  args.push(tag, 'sh', kind === 'phd' ? '/opt/jda/run-phd.sh' : '/opt/jda/run-mat.sh', '/in/input');
+  if (kind !== 'phd') args.push(xmx);
+  const onAbort = () => { removeContainer(name); };
+  signal?.addEventListener('abort', onAbort, { once: true });
+  try {
+    const r = await run('docker', args, { timeoutMs: 6 * 3600000, onLine, signal });
+    const tail = (r.out + r.err).split(/\r?\n/).filter(Boolean).slice(-12).join('\n');
+    if (signal?.aborted) throw Object.assign(new Error('cancelado'), { code: 'cancelled' });
+    if (r.code !== 0 || !/JDA-DONE/.test(r.out)) {
+      const oom = r.code === 137 || /OutOfMemoryError/.test(tail);
+      throw Object.assign(new Error(oom ? 'Memória insuficiente para o MAT (aumente o Xmx/limite do Docker nas Configurações).' : `o motor terminou com código ${r.code}: ${tail.slice(-500)}`), { code: oom ? 'engine_oom' : 'engine_failed' });
+    }
+    return { warnings: r.out.split(/\r?\n/).filter((l) => l.startsWith('JDA-WARN')).map((l) => l.slice(9)) };
+  } finally {
+    signal?.removeEventListener('abort', onAbort);
+  }
+}

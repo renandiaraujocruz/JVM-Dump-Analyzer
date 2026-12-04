@@ -1,0 +1,6 @@
+# Scripts run inside Linux containers and under Git Bash/WSL: keep LF in the repository
+* text=auto eol=lf
+*.ps1 text eol=crlf
+*.zip binary
+# Fixtures are parsed byte-for-byte by the tests
+test/fixtures/** -text

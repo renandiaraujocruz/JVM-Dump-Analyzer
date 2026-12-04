@@ -1,0 +1,612 @@
+Thread 0xf0a11260
+  at Workload.spin()V (Workload.java:29)
+  at Workload$$Lambda+0x00007c82c4002800.run()V ()
+  at java.lang.Thread.runWith(Ljava/lang/Object;Ljava/lang/Runnable;)V (Thread.java:1596)
+  at java.lang.Thread.run()V (Thread.java:1583)
+
+  locals:
+    objectId=0xf0a11348, line=1
+    objectId=0xf0a11260, line=2
+    objectId=0xffe80940, line=2
+    objectId=0xf0a11348, line=2
+    objectId=0xf0a11260, line=3
+    objectId=0xf0a11348, line=3
+    objectId=0xffe80940, line=3
+
+Thread 0xf09f0238
+  at jdk.internal.misc.Unsafe.park(ZJ)V (Unsafe.java(Native Method))
+  at java.util.concurrent.locks.LockSupport.park()V (LockSupport.java:371)
+  at java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionNode.block()Z (AbstractQueuedSynchronizer.java:519)
+  at java.util.concurrent.ForkJoinPool.unmanagedBlock(Ljava/util/concurrent/ForkJoinPool$ManagedBlocker;)V (ForkJoinPool.java:3780)
+  at java.util.concurrent.ForkJoinPool.managedBlock(Ljava/util/concurrent/ForkJoinPool$ManagedBlocker;)V (ForkJoinPool.java:3725)
+  at java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject.await()V (AbstractQueuedSynchronizer.java:1746)
+  at java.util.concurrent.LinkedBlockingQueue.take()Ljava/lang/Object; (LinkedBlockingQueue.java:435)
+  at java.util.concurrent.ThreadPoolExecutor.getTask()Ljava/lang/Runnable; (ThreadPoolExecutor.java:1070)
+  at java.util.concurrent.ThreadPoolExecutor.runWorker(Ljava/util/concurrent/ThreadPoolExecutor$Worker;)V (ThreadPoolExecutor.java:1130)
+  at java.util.concurrent.ThreadPoolExecutor$Worker.run()V (ThreadPoolExecutor.java:642)
+  at java.lang.Thread.runWith(Ljava/lang/Object;Ljava/lang/Runnable;)V (Thread.java:1596)
+  at java.lang.Thread.run()V (Thread.java:1583)
+
+  locals:
+    objectId=0xf09f02b0, line=2
+    objectId=0xf09f02b0, line=3
+    objectId=0xf09f02b0, line=4
+    objectId=0xf09f0238, line=4
+    objectId=0xf09f0e48, line=5
+    objectId=0xf09f02b0, line=5
+    objectId=0xf09f0ed8, line=6
+    objectId=0xf09f0f08, line=6
+    objectId=0xf09f0f18, line=6
+    objectId=0xf09f00f0, line=7
+    objectId=0xf09f00f0, line=8
+    objectId=0xf09f02d0, line=8
+    objectId=0xf09f0238, line=8
+    objectId=0xf09f02d0, line=9
+    objectId=0xf09f0238, line=10
+    objectId=0xffe80940, line=10
+    objectId=0xf09f02d0, line=10
+    objectId=0xf09f0238, line=11
+    objectId=0xf09f02d0, line=11
+    objectId=0xffe80940, line=11
+
+Thread 0xf0a106a0
+
+  locals:
+
+Thread 0xf0a11358
+  at jdk.internal.misc.Unsafe.park(ZJ)V (Unsafe.java(Native Method))
+  at java.util.concurrent.locks.LockSupport.park(Ljava/lang/Object;)V (LockSupport.java:221)
+  at java.util.concurrent.locks.AbstractQueuedSynchronizer.acquire(Ljava/util/concurrent/locks/AbstractQueuedSynchronizer$Node;IZZZJ)I (AbstractQueuedSynchronizer.java:788)
+  at java.util.concurrent.locks.AbstractQueuedSynchronizer.acquire(I)V (AbstractQueuedSynchronizer.java:1024)
+  at java.util.concurrent.locks.ReentrantLock$Sync.lock()V (ReentrantLock.java:153)
+  at java.util.concurrent.locks.ReentrantLock.lock()V (ReentrantLock.java:322)
+  at Workload.waitOrder()V (Workload.java:28)
+  at Workload$$Lambda+0x00007c82c4003650.run()V ()
+  at java.lang.Thread.runWith(Ljava/lang/Object;Ljava/lang/Runnable;)V (Thread.java:1596)
+  at java.lang.Thread.run()V (Thread.java:1583)
+
+  locals:
+    objectId=0xf0a113d0, line=1
+    objectId=0xf0a11358, line=1
+    objectId=0xf0a113d0, line=2
+    objectId=0xf0a113f0, line=2
+    objectId=0xf0a11358, line=2
+    objectId=0xf0a11410, line=2
+    objectId=0xf0a113f0, line=2
+    objectId=0xf0a113d0, line=3
+    objectId=0xf0a113d0, line=4
+    objectId=0xf0a11430, line=5
+    objectId=0xf0a114b0, line=7
+    objectId=0xf0a11358, line=8
+    objectId=0xffe80940, line=8
+    objectId=0xf0a114b0, line=8
+    objectId=0xf0a11358, line=9
+    objectId=0xf0a114b0, line=9
+    objectId=0xffe80940, line=9
+
+Thread 0xf09f1de0
+  at jdk.internal.misc.Unsafe.park(ZJ)V (Unsafe.java(Native Method))
+  at java.util.concurrent.locks.LockSupport.parkNanos(Ljava/lang/Object;J)V (LockSupport.java:269)
+  at java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject.awaitNanos(J)J (AbstractQueuedSynchronizer.java:1797)
+  at java.util.concurrent.ScheduledThreadPoolExecutor$DelayedWorkQueue.take()Ljava/util/concurrent/RunnableScheduledFuture; (ScheduledThreadPoolExecutor.java:1182)
+  at java.util.concurrent.ScheduledThreadPoolExecutor$DelayedWorkQueue.take()Ljava/lang/Object; (ScheduledThreadPoolExecutor.java:899)
+  at java.util.concurrent.ThreadPoolExecutor.getTask()Ljava/lang/Runnable; (ThreadPoolExecutor.java:1070)
+  at java.util.concurrent.ThreadPoolExecutor.runWorker(Ljava/util/concurrent/ThreadPoolExecutor$Worker;)V (ThreadPoolExecutor.java:1130)
+  at java.util.concurrent.ThreadPoolExecutor$Worker.run()V (ThreadPoolExecutor.java:642)
+  at java.lang.Thread.runWith(Ljava/lang/Object;Ljava/lang/Runnable;)V (Thread.java:1596)
+  at java.lang.Thread.run()V (Thread.java:1583)
+  at jdk.internal.misc.InnocuousThread.run()V (InnocuousThread.java:186)
+
+  locals:
+    objectId=0xf09f1e58, line=1
+    objectId=0xf09f1de0, line=1
+    objectId=0xf09f1e58, line=2
+    objectId=0xf09f1e70, line=2
+    objectId=0xf09f1f08, line=3
+    objectId=0xf09f1f28, line=3
+    objectId=0xf09f1de0, line=3
+    objectId=0xf09f1f08, line=4
+    objectId=0xf09f1f38, line=5
+    objectId=0xf09f1f38, line=6
+    objectId=0xf09f1f88, line=6
+    objectId=0xf09f1de0, line=6
+    objectId=0xf09f1f88, line=7
+    objectId=0xf09f1de0, line=8
+    objectId=0xffe80940, line=8
+    objectId=0xf09f1f88, line=8
+    objectId=0xf09f1de0, line=9
+    objectId=0xf09f1f88, line=9
+    objectId=0xffe80940, line=9
+    objectId=0xf09f1de0, line=10
+
+Thread 0xf0a110f0
+  at Workload.updateInventory()V (Workload.java:24)
+  at Workload$$Lambda+0x00007c82c4000c28.run()V ()
+  at java.lang.Thread.runWith(Ljava/lang/Object;Ljava/lang/Runnable;)V (Thread.java:1596)
+  at java.lang.Thread.run()V (Thread.java:1583)
+
+  locals:
+    objectId=0xf0a101d0, line=0
+    objectId=0xf0a111d8, line=1
+    objectId=0xf0a110f0, line=2
+    objectId=0xffe80940, line=2
+    objectId=0xf0a111d8, line=2
+    objectId=0xf0a110f0, line=3
+    objectId=0xf0a111d8, line=3
+    objectId=0xffe80940, line=3
+
+Thread 0xf09f2420
+  at java.lang.Thread.sleep0(J)V (Thread.java(Native Method))
+  at java.lang.Thread.sleep(J)V (Thread.java:509)
+  at Workload.sleep(J)V (Workload.java:21)
+  at Workload.lambda$main$3()V (Workload.java:71)
+  at Workload$$Lambda+0x00007c82c4006220.run()V ()
+  at java.lang.Thread.runWith(Ljava/lang/Object;Ljava/lang/Runnable;)V (Thread.java:1596)
+  at java.lang.Thread.run()V (Thread.java:1583)
+
+  locals:
+    objectId=0xf09f2420, line=1
+    objectId=0xf09f2508, line=4
+    objectId=0xf09f2420, line=5
+    objectId=0xffe80940, line=5
+    objectId=0xf09f2508, line=5
+    objectId=0xf09f2420, line=6
+    objectId=0xf09f2508, line=6
+    objectId=0xffe80940, line=6
+
+Thread 0xf0a10010
+  at java.lang.Thread.sleep0(J)V (Thread.java(Native Method))
+  at java.lang.Thread.sleep(J)V (Thread.java:509)
+  at Workload.main([Ljava/lang/String;)V (Workload.java:84)
+
+  locals:
+    objectId=0xf0a10010, line=1
+    objectId=0xf0a10118, line=2
+    objectId=0xf0a10128, line=2
+    objectId=0xf09f00f0, line=2
+
+Thread 0xf0a102d8
+  at Workload.transferAB()V (Workload.java:25)
+  at Workload$$Lambda+0x00007c82c4002c40.run()V ()
+  at java.lang.Thread.runWith(Ljava/lang/Object;Ljava/lang/Runnable;)V (Thread.java:1596)
+  at java.lang.Thread.run()V (Thread.java:1583)
+
+  locals:
+    objectId=0xf0a10ab0, line=0
+    objectId=0xf0a10350, line=0
+    objectId=0xf0a103d0, line=1
+    objectId=0xf0a102d8, line=2
+    objectId=0xffe80940, line=2
+    objectId=0xf0a103d0, line=2
+    objectId=0xf0a102d8, line=3
+    objectId=0xf0a103d0, line=3
+    objectId=0xffe80940, line=3
+
+Thread 0xf09f1a90
+  at jdk.internal.misc.Unsafe.park(ZJ)V (Unsafe.java(Native Method))
+  at java.util.concurrent.locks.LockSupport.park()V (LockSupport.java:371)
+  at java.util.concurrent.ForkJoinPool.awaitWork(Ljava/util/concurrent/ForkJoinPool$WorkQueue;)I (ForkJoinPool.java:1893)
+  at java.util.concurrent.ForkJoinPool.runWorker(Ljava/util/concurrent/ForkJoinPool$WorkQueue;)V (ForkJoinPool.java:1809)
+  at java.util.concurrent.ForkJoinWorkerThread.run()V (ForkJoinWorkerThread.java:188)
+
+  locals:
+    objectId=0xf09f1b10, line=2
+    objectId=0xf09f1c78, line=2
+    objectId=0xf09f1db0, line=2
+    objectId=0xf09f1b10, line=3
+    objectId=0xf09f1c78, line=3
+    objectId=0xf09f1a90, line=4
+    objectId=0xf09f1b10, line=4
+    objectId=0xf09f1c78, line=4
+
+Thread 0xf0a108f0
+  at jdk.internal.misc.Unsafe.park(ZJ)V (Unsafe.java(Native Method))
+  at java.util.concurrent.locks.LockSupport.parkNanos(Ljava/lang/Object;J)V (LockSupport.java:269)
+  at java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject.await(JLjava/util/concurrent/TimeUnit;)Z (AbstractQueuedSynchronizer.java:1886)
+  at java.lang.ref.ReferenceQueue.await(J)V (ReferenceQueue.java:71)
+  at java.lang.ref.ReferenceQueue.remove0(J)Ljava/lang/ref/Reference; (ReferenceQueue.java:143)
+  at java.lang.ref.ReferenceQueue.remove(J)Ljava/lang/ref/Reference; (ReferenceQueue.java:218)
+  at jdk.internal.ref.CleanerImpl.run()V (CleanerImpl.java:140)
+  at java.lang.Thread.runWith(Ljava/lang/Object;Ljava/lang/Runnable;)V (Thread.java:1596)
+  at java.lang.Thread.run()V (Thread.java:1583)
+  at jdk.internal.misc.InnocuousThread.run()V (InnocuousThread.java:186)
+
+  locals:
+    objectId=0xf0a10978, line=1
+    objectId=0xf0a108f0, line=1
+    objectId=0xf0a10978, line=2
+    objectId=0xf0a10990, line=2
+    objectId=0xf0a109e0, line=2
+    objectId=0xf0a10a00, line=3
+    objectId=0xf0a10a00, line=4
+    objectId=0xf0a10a00, line=5
+    objectId=0xf0a10a20, line=6
+    objectId=0xf0a108f0, line=6
+    objectId=0xf0a108f0, line=6
+    objectId=0xf0a108f0, line=7
+    objectId=0xffe80940, line=7
+    objectId=0xf0a10a20, line=7
+    objectId=0xf0a108f0, line=8
+    objectId=0xf0a10a20, line=8
+    objectId=0xffe80940, line=8
+    objectId=0xf0a108f0, line=9
+
+Thread 0xf09f0cb8
+  at java.lang.Thread.sleep0(J)V (Thread.java(Native Method))
+  at java.lang.Thread.sleep(J)V (Thread.java:509)
+  at Workload.sleep(J)V (Workload.java:21)
+  at Workload.sharedReader(Ljava/util/List;)V (Workload.java:36)
+  at Workload.lambda$main$0(Ljava/util/List;)V (Workload.java:67)
+  at Workload$$Lambda+0x00007c82c4003a90.run()V ()
+  at java.lang.Thread.runWith(Ljava/lang/Object;Ljava/lang/Runnable;)V (Thread.java:1596)
+  at java.lang.Thread.run()V (Thread.java:1583)
+
+  locals:
+    objectId=0xf09f0cb8, line=1
+    objectId=0xf0a10128, line=3
+    objectId=0xf0a10128, line=4
+    objectId=0xf09f0da0, line=5
+    objectId=0xf09f0cb8, line=6
+    objectId=0xffe80940, line=6
+    objectId=0xf09f0da0, line=6
+    objectId=0xf09f0cb8, line=7
+    objectId=0xf09f0da0, line=7
+    objectId=0xffe80940, line=7
+
+Thread 0xf0a111e8
+  at Workload.updateInventory()V (Workload.java:24)
+  at Workload$$Lambda+0x00007c82c4000c28.run()V ()
+  at java.lang.Thread.runWith(Ljava/lang/Object;Ljava/lang/Runnable;)V (Thread.java:1596)
+  at java.lang.Thread.run()V (Thread.java:1583)
+
+  locals:
+    objectId=0xf0a101d0, line=0
+    objectId=0xf0a111d8, line=1
+    objectId=0xf0a111e8, line=2
+    objectId=0xffe80940, line=2
+    objectId=0xf0a111d8, line=2
+    objectId=0xf0a111e8, line=3
+    objectId=0xf0a111d8, line=3
+    objectId=0xffe80940, line=3
+
+Thread 0xf09f0db0
+  at jdk.internal.misc.Unsafe.park(ZJ)V (Unsafe.java(Native Method))
+  at java.util.concurrent.locks.LockSupport.park()V (LockSupport.java:371)
+  at java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionNode.block()Z (AbstractQueuedSynchronizer.java:519)
+  at java.util.concurrent.ForkJoinPool.unmanagedBlock(Ljava/util/concurrent/ForkJoinPool$ManagedBlocker;)V (ForkJoinPool.java:3780)
+  at java.util.concurrent.ForkJoinPool.managedBlock(Ljava/util/concurrent/ForkJoinPool$ManagedBlocker;)V (ForkJoinPool.java:3725)
+  at java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject.await()V (AbstractQueuedSynchronizer.java:1746)
+  at java.util.concurrent.LinkedBlockingQueue.take()Ljava/lang/Object; (LinkedBlockingQueue.java:435)
+  at java.util.concurrent.ThreadPoolExecutor.getTask()Ljava/lang/Runnable; (ThreadPoolExecutor.java:1070)
+  at java.util.concurrent.ThreadPoolExecutor.runWorker(Ljava/util/concurrent/ThreadPoolExecutor$Worker;)V (ThreadPoolExecutor.java:1130)
+  at java.util.concurrent.ThreadPoolExecutor$Worker.run()V (ThreadPoolExecutor.java:642)
+  at java.lang.Thread.runWith(Ljava/lang/Object;Ljava/lang/Runnable;)V (Thread.java:1596)
+  at java.lang.Thread.run()V (Thread.java:1583)
+
+  locals:
+    objectId=0xf09f0e28, line=2
+    objectId=0xf09f0e28, line=3
+    objectId=0xf09f0e28, line=4
+    objectId=0xf09f0db0, line=4
+    objectId=0xf09f0e48, line=5
+    objectId=0xf09f0e28, line=5
+    objectId=0xf09f0ed8, line=6
+    objectId=0xf09f0f08, line=6
+    objectId=0xf09f0f18, line=6
+    objectId=0xf09f00f0, line=7
+    objectId=0xf09f00f0, line=8
+    objectId=0xf09f0fc0, line=8
+    objectId=0xf09f0db0, line=8
+    objectId=0xf09f0fc0, line=9
+    objectId=0xf09f0db0, line=10
+    objectId=0xffe80940, line=10
+    objectId=0xf09f0fc0, line=10
+    objectId=0xf09f0db0, line=11
+    objectId=0xf09f0fc0, line=11
+    objectId=0xffe80940, line=11
+
+Thread 0xf0a11030
+  at java.lang.Object.wait0(J)V (Object.java(Native Method))
+  at java.lang.Object.wait(J)V (Object.java:366)
+  at java.lang.Object.wait()V (Object.java:339)
+  at java.lang.ref.NativeReferenceQueue.await()V (NativeReferenceQueue.java:48)
+  at java.lang.ref.ReferenceQueue.remove0()Ljava/lang/ref/Reference; (ReferenceQueue.java:158)
+  at java.lang.ref.NativeReferenceQueue.remove()Ljava/lang/ref/Reference; (NativeReferenceQueue.java:89)
+  at java.lang.ref.Finalizer$FinalizerThread.run()V (Finalizer.java:173)
+
+  locals:
+    objectId=0xf0a110a8, line=1
+    objectId=0xf0a110a8, line=2
+    objectId=0xf0a110b8, line=3
+    objectId=0xf0a110b8, line=4
+    objectId=0xf0a110b8, line=5
+    objectId=0xf0a110a8, line=5
+    objectId=0xf0a11030, line=6
+    objectId=0xf0a110e0, line=6
+
+Thread 0xf0a119c0
+  at java.lang.Thread.sleep0(J)V (Thread.java(Native Method))
+  at java.lang.Thread.sleep(J)V (Thread.java:509)
+  at Workload.sleep(J)V (Workload.java:21)
+  at Workload.processOrder()V (Workload.java:27)
+  at Workload$$Lambda+0x00007c82c4003430.run()V ()
+  at java.lang.Thread.runWith(Ljava/lang/Object;Ljava/lang/Runnable;)V (Thread.java:1596)
+  at java.lang.Thread.run()V (Thread.java:1583)
+
+  locals:
+    objectId=0xf0a119c0, line=1
+    objectId=0xf0a11aa8, line=4
+    objectId=0xf0a119c0, line=5
+    objectId=0xffe80940, line=5
+    objectId=0xf0a11aa8, line=5
+    objectId=0xf0a119c0, line=6
+    objectId=0xf0a11aa8, line=6
+    objectId=0xffe80940, line=6
+
+Thread 0xf09f25e0
+  at jdk.internal.misc.Unsafe.park(ZJ)V (Unsafe.java(Native Method))
+  at java.util.concurrent.locks.LockSupport.park()V (LockSupport.java:371)
+  at java.util.concurrent.ForkJoinPool.awaitWork(Ljava/util/concurrent/ForkJoinPool$WorkQueue;)I (ForkJoinPool.java:1893)
+  at java.util.concurrent.ForkJoinPool.runWorker(Ljava/util/concurrent/ForkJoinPool$WorkQueue;)V (ForkJoinPool.java:1809)
+  at java.util.concurrent.ForkJoinWorkerThread.run()V (ForkJoinWorkerThread.java:188)
+
+  locals:
+    objectId=0xf09f1b10, line=2
+    objectId=0xf09f2660, line=2
+    objectId=0xf09f1db0, line=2
+    objectId=0xf09f1b10, line=3
+    objectId=0xf09f2660, line=3
+    objectId=0xf09f25e0, line=4
+    objectId=0xf09f1b10, line=4
+    objectId=0xf09f2660, line=4
+
+Thread 0xf0a11840
+  at Workload.updateInventory()V (Workload.java:24)
+  at Workload$$Lambda+0x00007c82c4000c28.run()V ()
+  at java.lang.Thread.runWith(Ljava/lang/Object;Ljava/lang/Runnable;)V (Thread.java:1596)
+  at java.lang.Thread.run()V (Thread.java:1583)
+
+  locals:
+    objectId=0xf0a101d0, line=0
+    objectId=0xf0a111d8, line=1
+    objectId=0xf0a11840, line=2
+    objectId=0xffe80940, line=2
+    objectId=0xf0a111d8, line=2
+    objectId=0xf0a11840, line=3
+    objectId=0xf0a111d8, line=3
+    objectId=0xffe80940, line=3
+
+Thread 0xf09f1870
+  at java.lang.Thread.sleep0(J)V (Thread.java(Native Method))
+  at java.lang.Thread.sleep(J)V (Thread.java:509)
+  at Workload.sleep(J)V (Workload.java:21)
+  at Workload.lambda$main$2()V (Workload.java:70)
+  at Workload$$Lambda+0x00007c82c4006000.run()V ()
+  at java.lang.Thread.runWith(Ljava/lang/Object;Ljava/lang/Runnable;)V (Thread.java:1596)
+  at java.lang.Thread.run()V (Thread.java:1583)
+
+  locals:
+    objectId=0xf09f1870, line=1
+    objectId=0xf09f1958, line=4
+    objectId=0xf09f1870, line=5
+    objectId=0xffe80940, line=5
+    objectId=0xf09f1958, line=5
+    objectId=0xf09f1870, line=6
+    objectId=0xf09f1958, line=6
+    objectId=0xffe80940, line=6
+
+Thread 0xf0a118b8
+  at java.lang.Thread.sleep0(J)V (Thread.java(Native Method))
+  at java.lang.Thread.sleep(J)V (Thread.java:509)
+  at Workload.sleep(J)V (Workload.java:21)
+  at Workload.buildReport()V (Workload.java:33)
+  at Workload$$Lambda+0x00007c82c4002a20.run()V ()
+  at java.lang.Thread.runWith(Ljava/lang/Object;Ljava/lang/Runnable;)V (Thread.java:1596)
+  at java.lang.Thread.run()V (Thread.java:1583)
+
+  locals:
+    objectId=0xf0a118b8, line=1
+    objectId=0xf0a11930, line=3
+    objectId=0xf0a119b0, line=4
+    objectId=0xf0a118b8, line=5
+    objectId=0xffe80940, line=5
+    objectId=0xf0a119b0, line=5
+    objectId=0xf0a118b8, line=6
+    objectId=0xf0a119b0, line=6
+    objectId=0xffe80940, line=6
+
+Thread 0xf09f1968
+  at java.lang.Thread.sleep0(J)V (Thread.java(Native Method))
+  at java.lang.Thread.sleep(J)V (Thread.java:509)
+  at Workload.sleep(J)V (Workload.java:21)
+  at Workload.cacheLoader()V (Workload.java:43)
+  at Workload$$Lambda+0x00007c82c4006880.run()V ()
+  at java.lang.Thread.runWith(Ljava/lang/Object;Ljava/lang/Runnable;)V (Thread.java:1596)
+  at java.lang.Thread.run()V (Thread.java:1583)
+
+  locals:
+    objectId=0xf09f1968, line=1
+    objectId=0xf0a10b40, line=3
+    objectId=0xf09f1a80, line=4
+    objectId=0xf09f1968, line=5
+    objectId=0xffe80940, line=5
+    objectId=0xf09f1a80, line=5
+    objectId=0xf09f1968, line=6
+    objectId=0xf09f1a80, line=6
+    objectId=0xffe80940, line=6
+
+Thread 0xf0a12140
+
+  locals:
+
+Thread 0xf0a11ab8
+  at jdk.internal.misc.Unsafe.park(ZJ)V (Unsafe.java(Native Method))
+  at java.util.concurrent.locks.LockSupport.park(Ljava/lang/Object;)V (LockSupport.java:221)
+  at java.util.concurrent.locks.AbstractQueuedSynchronizer.acquire(Ljava/util/concurrent/locks/AbstractQueuedSynchronizer$Node;IZZZJ)I (AbstractQueuedSynchronizer.java:788)
+  at java.util.concurrent.locks.AbstractQueuedSynchronizer.acquire(I)V (AbstractQueuedSynchronizer.java:1024)
+  at java.util.concurrent.locks.ReentrantLock$Sync.lock()V (ReentrantLock.java:153)
+  at java.util.concurrent.locks.ReentrantLock.lock()V (ReentrantLock.java:322)
+  at Workload.waitOrder()V (Workload.java:28)
+  at Workload$$Lambda+0x00007c82c4003870.run()V ()
+  at java.lang.Thread.runWith(Ljava/lang/Object;Ljava/lang/Runnable;)V (Thread.java:1596)
+  at java.lang.Thread.run()V (Thread.java:1583)
+
+  locals:
+    objectId=0xf0a113d0, line=1
+    objectId=0xf0a11ab8, line=1
+    objectId=0xf0a113d0, line=2
+    objectId=0xf0a11b30, line=2
+    objectId=0xf0a11ab8, line=2
+    objectId=0xf0a113f0, line=2
+    objectId=0xf0a11b30, line=2
+    objectId=0xf0a113d0, line=3
+    objectId=0xf0a113d0, line=4
+    objectId=0xf0a11430, line=5
+    objectId=0xf0a11bc0, line=7
+    objectId=0xf0a11ab8, line=8
+    objectId=0xffe80940, line=8
+    objectId=0xf0a11bc0, line=8
+    objectId=0xf0a11ab8, line=9
+    objectId=0xf0a11bc0, line=9
+    objectId=0xffe80940, line=9
+
+Thread 0xf13d3910
+
+  locals:
+
+Thread 0xf0a10260
+  at Workload.updateInventory()V (Workload.java:24)
+  at Workload$$Lambda+0x00007c82c4000c28.run()V ()
+  at java.lang.Thread.runWith(Ljava/lang/Object;Ljava/lang/Runnable;)V (Thread.java:1596)
+  at java.lang.Thread.run()V (Thread.java:1583)
+
+  locals:
+    objectId=0xf0a101d0, line=0
+    objectId=0xf0a111d8, line=1
+    objectId=0xf0a10260, line=2
+    objectId=0xffe80940, line=2
+    objectId=0xf0a111d8, line=2
+    objectId=0xf0a10260, line=3
+    objectId=0xf0a111d8, line=3
+    objectId=0xffe80940, line=3
+
+Thread 0xf09f2518
+  at jdk.internal.misc.Unsafe.park(ZJ)V (Unsafe.java(Native Method))
+  at java.util.concurrent.locks.LockSupport.park()V (LockSupport.java:371)
+  at java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionNode.block()Z (AbstractQueuedSynchronizer.java:519)
+  at java.util.concurrent.ForkJoinPool.unmanagedBlock(Ljava/util/concurrent/ForkJoinPool$ManagedBlocker;)V (ForkJoinPool.java:3780)
+  at java.util.concurrent.ForkJoinPool.managedBlock(Ljava/util/concurrent/ForkJoinPool$ManagedBlocker;)V (ForkJoinPool.java:3725)
+  at java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject.await()V (AbstractQueuedSynchronizer.java:1746)
+  at java.util.concurrent.LinkedBlockingQueue.take()Ljava/lang/Object; (LinkedBlockingQueue.java:435)
+  at java.util.concurrent.ThreadPoolExecutor.getTask()Ljava/lang/Runnable; (ThreadPoolExecutor.java:1070)
+  at java.util.concurrent.ThreadPoolExecutor.runWorker(Ljava/util/concurrent/ThreadPoolExecutor$Worker;)V (ThreadPoolExecutor.java:1130)
+  at java.util.concurrent.ThreadPoolExecutor$Worker.run()V (ThreadPoolExecutor.java:642)
+  at java.lang.Thread.runWith(Ljava/lang/Object;Ljava/lang/Runnable;)V (Thread.java:1596)
+  at java.lang.Thread.run()V (Thread.java:1583)
+
+  locals:
+    objectId=0xf09f2590, line=2
+    objectId=0xf09f2590, line=3
+    objectId=0xf09f2590, line=4
+    objectId=0xf09f2518, line=4
+    objectId=0xf09f0e48, line=5
+    objectId=0xf09f2590, line=5
+    objectId=0xf09f0ed8, line=6
+    objectId=0xf09f0f08, line=6
+    objectId=0xf09f0f18, line=6
+    objectId=0xf09f00f0, line=7
+    objectId=0xf09f00f0, line=8
+    objectId=0xf09f25b0, line=8
+    objectId=0xf09f2518, line=8
+    objectId=0xf09f25b0, line=9
+    objectId=0xf09f2518, line=10
+    objectId=0xffe80940, line=10
+    objectId=0xf09f25b0, line=10
+    objectId=0xf09f2518, line=11
+    objectId=0xf09f25b0, line=11
+    objectId=0xffe80940, line=11
+
+Thread 0xf0a10820
+  at java.lang.ref.Reference.waitForReferencePendingList()V (Reference.java(Native Method))
+  at java.lang.ref.Reference.processPendingReferences()V (Reference.java:246)
+  at java.lang.ref.Reference$ReferenceHandler.run()V (Reference.java:208)
+
+  locals:
+    objectId=0xf0a10820, line=2
+
+Thread 0xf0a10a38
+  at Workload.transferBA()V (Workload.java:26)
+  at Workload$$Lambda+0x00007c82c4003210.run()V ()
+  at java.lang.Thread.runWith(Ljava/lang/Object;Ljava/lang/Runnable;)V (Thread.java:1596)
+  at java.lang.Thread.run()V (Thread.java:1583)
+
+  locals:
+    objectId=0xf0a10350, line=0
+    objectId=0xf0a10ab0, line=0
+    objectId=0xf0a10b30, line=1
+    objectId=0xf0a10a38, line=2
+    objectId=0xffe80940, line=2
+    objectId=0xf0a10b30, line=2
+    objectId=0xf0a10a38, line=3
+    objectId=0xf0a10b30, line=3
+    objectId=0xffe80940, line=3
+
+Thread 0xf09f1068
+  at jdk.internal.misc.Unsafe.park(ZJ)V (Unsafe.java(Native Method))
+  at java.util.concurrent.locks.LockSupport.parkUntil(J)V (LockSupport.java:449)
+  at java.util.concurrent.ForkJoinPool.awaitWork(Ljava/util/concurrent/ForkJoinPool$WorkQueue;)I (ForkJoinPool.java:1891)
+  at java.util.concurrent.ForkJoinPool.runWorker(Ljava/util/concurrent/ForkJoinPool$WorkQueue;)V (ForkJoinPool.java:1809)
+  at java.util.concurrent.ForkJoinWorkerThread.run()V (ForkJoinWorkerThread.java:188)
+
+  locals:
+    objectId=0xf09f1b10, line=2
+    objectId=0xf09f10e8, line=2
+    objectId=0xf09f1db0, line=2
+    objectId=0xf09f1b10, line=3
+    objectId=0xf09f10e8, line=3
+    objectId=0xf09f1068, line=4
+    objectId=0xf09f1b10, line=4
+    objectId=0xf09f10e8, line=4
+
+Thread 0xf0a10158
+  at java.lang.Thread.sleep0(J)V (Thread.java(Native Method))
+  at java.lang.Thread.sleep(J)V (Thread.java:509)
+  at Workload.sleep(J)V (Workload.java:21)
+  at Workload.holdInventory()V (Workload.java:23)
+  at Workload$$Lambda+0x00007c82c4000a08.run()V ()
+  at java.lang.Thread.runWith(Ljava/lang/Object;Ljava/lang/Runnable;)V (Thread.java:1596)
+  at java.lang.Thread.run()V (Thread.java:1583)
+
+  locals:
+    objectId=0xf0a10158, line=1
+    objectId=0xf0a101d0, line=3
+    objectId=0xf0a10250, line=4
+    objectId=0xf0a10158, line=5
+    objectId=0xffe80940, line=5
+    objectId=0xf0a10250, line=5
+    objectId=0xf0a10158, line=6
+    objectId=0xf0a10250, line=6
+    objectId=0xffe80940, line=6
+
+Thread 0xf09f0140
+  at java.lang.Thread.sleep0(J)V (Thread.java(Native Method))
+  at java.lang.Thread.sleep(J)V (Thread.java:509)
+  at Workload.sleep(J)V (Workload.java:21)
+  at Workload.sharedReader(Ljava/util/List;)V (Workload.java:36)
+  at Workload.lambda$main$1(Ljava/util/List;)V (Workload.java:68)
+  at Workload$$Lambda+0x00007c82c4003cb8.run()V ()
+  at java.lang.Thread.runWith(Ljava/lang/Object;Ljava/lang/Runnable;)V (Thread.java:1596)
+  at java.lang.Thread.run()V (Thread.java:1583)
+
+  locals:
+    objectId=0xf09f0140, line=1
+    objectId=0xf0a10128, line=3
+    objectId=0xf0a10128, line=4
+    objectId=0xf09f0228, line=5
+    objectId=0xf09f0140, line=6
+    objectId=0xffe80940, line=6
+    objectId=0xf09f0228, line=6
+    objectId=0xf09f0140, line=7
+    objectId=0xf09f0228, line=7
+    objectId=0xffe80940, line=7
+

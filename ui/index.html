@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>JVM Dump Analyzer</title>
+<link rel="stylesheet" href="/app.css">
+<script src="/app.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Ir para o conteúdo</a>
+<header class="top">
+  <div class="brand"><span class="logo" aria-hidden="true">J</span><h1>JVM Dump Analyzer<small>threads · locks · memória</small></h1></div>
+  <label class="casepick"><span>Caso <span data-help="case.select"></span></span>
+    <select id="caseSelect" aria-label="Caso"></select></label>
+  <button type="button" id="newCase" class="primary">＋ Novo caso</button>
+  <span class="spacer"></span>
+</header>
+<div id="banner" role="alert" hidden></div>
+<div class="layout">
+  <nav aria-label="Etapas da análise" id="nav">
+    <p class="navsub">Etapas da análise</p>
+    <ol class="steps">
+      <li><button type="button" data-view="artifacts"><b>1</b><span>Artefatos</span></button></li>
+      <li><button type="button" data-view="overview"><b>2</b><span>Visão geral</span></button></li>
+      <li><button type="button" data-view="threads"><b>3</b><span>Threads</span></button></li>
+      <li><button type="button" data-view="locks"><b>4</b><span>Locks</span></button></li>
+      <li><button type="button" data-view="memory"><b>5</b><span>Memória</span></button></li>
+      <li><button type="button" data-view="findings"><b>6</b><span>Achados</span></button></li>
+    </ol>
+    <p class="navsub">Mais vistas</p>
+    <ul class="steps extra">
+      <li><button type="button" data-view="matrix" aria-label="Matriz thread × amostra" title="Matriz thread × amostra"><b aria-hidden="true">▦</b><span>Matriz thread × amostra</span></button></li>
+      <li><button type="button" data-view="flame" aria-label="Flame graph" title="Flame graph"><b aria-hidden="true">▤</b><span>Flame graph</span></button></li>
+      <li><button type="button" data-view="native" aria-label="Heap vs. nativo" title="Heap vs. nativo"><b aria-hidden="true">◧</b><span>Heap vs. nativo</span></button></li>
+      <li><button type="button" data-view="settings" aria-label="Configurações" title="Configurações"><b aria-hidden="true">⚙</b><span>Configurações</span></button></li>
+    </ul>
+  </nav>
+  <main id="main" tabindex="-1"></main>
+  <aside id="drawer" aria-label="Detalhe" hidden></aside>
+</div>
+<div id="status" class="sr" role="status" aria-live="polite"></div>
+<div id="tip" role="tooltip" hidden></div>
+<dialog id="helpDlg" aria-labelledby="helpTitle"><form method="dialog"><h2 id="helpTitle"></h2><div id="helpBody"></div><menu><button value="close" class="primary">Fechar</button></menu></form></dialog>
+<dialog id="dlg" aria-labelledby="dlgTitle"><form method="dialog" id="dlgForm"><h2 id="dlgTitle"></h2><div id="dlgBody"></div><menu><button value="cancel" type="submit" formnovalidate>Cancelar</button><button value="ok" id="dlgOk" class="primary" type="submit">OK</button></menu></form></dialog>
+</body>
+</html>

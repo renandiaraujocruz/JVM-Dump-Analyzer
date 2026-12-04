@@ -1,0 +1,24 @@
+{
+  "id": "spring-boot",
+  "label": "Spring Boot (Tomcat, Netty/Reactor, Undertow, Jetty)",
+  "validatedOn": "sintético (nomes de thread imitados em Workload.java)",
+  "signals": [
+    { "thread": "^http-nio-\\d+-exec-\\d+$", "weight": 2, "reason": "workers do Tomcat embarcado" },
+    { "thread": "^reactor-http-(nio|epoll)-\\d+$", "weight": 3, "reason": "event loop do Reactor Netty (WebFlux)" },
+    { "thread": "^scheduling-\\d+$", "weight": 3, "reason": "TaskScheduler padrão do Spring (@Scheduled)" },
+    { "frame": "^org\\.springframework\\.", "weight": 3, "reason": "frames do Spring" }
+  ],
+  "pools": [
+    { "pattern": "^http-nio-\\d+-exec-\\d+$", "role": "request-worker", "reason": "Tomcat: atende requisições HTTP (server.tomcat.threads.max, padrão 200)" },
+    { "pattern": "^http-nio-\\d+-(Acceptor|Poller|ClientPoller).*$", "role": "connector-io", "reason": "Tomcat: aceita conexões e seleciona sockets" },
+    { "pattern": "^(reactor-http-(nio|epoll)-\\d+|nioEventLoopGroup-\\d+-\\d+|epollEventLoopGroup-\\d+-\\d+|lettuce-(nio|epoll)EventLoop-\\d+-\\d+)$", "role": "event-loop", "reason": "event loop Netty: não pode bloquear" },
+    { "pattern": "^scheduling-\\d+$", "role": "scheduler", "reason": "Spring TaskScheduler; por padrão 1 thread (spring.task.scheduling.pool.size)" },
+    { "pattern": "^task-\\d+$", "role": "executor", "reason": "Spring @Async / TaskExecutor padrão" },
+    { "pattern": "^boundedElastic-\\d+$", "role": "executor", "reason": "Reactor Schedulers.boundedElastic (trabalho bloqueante)" },
+    { "pattern": "^parallel-\\d+$", "role": "event-loop", "reason": "Reactor Schedulers.parallel: não deve bloquear" },
+    { "pattern": "^XNIO-\\d+ task-\\d+$", "role": "request-worker", "reason": "Undertow worker" },
+    { "pattern": "^XNIO-\\d+ I/O-\\d+$", "role": "event-loop", "reason": "Undertow I/O thread" },
+    { "pattern": "^qtp\\d+-\\d+$", "role": "request-worker", "reason": "Jetty QueuedThreadPool" },
+    { "pattern": "^(kafka-.*|org\\.springframework\\.kafka.*)$", "role": "messaging", "reason": "consumidores Kafka" }
+  ]
+}

@@ -1,0 +1,212 @@
+{
+  "version": 1,
+  "initialization": "module",
+  "canvases": [
+    {
+      "id": "jvm-dump-analyzer",
+      "displayName": "JVM Dump Analyzer",
+      "description": "Analisa thread dumps, javacores, histogramas e heap dumps de JVMs (HotSpot e OpenJ9) com correlações visuais entre threads, locks, memória e código.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "caseId": { "type": "string", "description": "Caso a exibir neste painel (opcional; padrão: último caso usado pelo painel)." },
+          "view": { "type": "string", "enum": ["overview", "artifacts", "threads", "locks", "memory", "findings", "matrix", "flame", "native", "settings"], "description": "Vista inicial." }
+        },
+        "additionalProperties": false
+      },
+      "actions": [
+        {
+          "name": "create_case",
+          "description": "Cria um caso (um problema investigado) que agrupará os artefatos. Retorna o caseId.",
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "title": { "type": "string", "maxLength": 200 },
+              "description": { "type": "string", "maxLength": 4000 },
+              "profile": { "type": "string", "enum": ["jboss-eap", "websphere", "spring-boot", "generic"], "description": "Perfil de plataforma; omitir para sugestão automática pelos nomes de thread." }
+            },
+            "required": ["title"],
+            "additionalProperties": false
+          }
+        },
+        {
+          "name": "list_cases",
+          "description": "Lista os casos existentes com tamanho, idade e contagens.",
+          "inputSchema": { "type": "object", "properties": {}, "additionalProperties": false }
+        },
+        {
+          "name": "add_artifact",
+          "description": "Anexa um arquivo por caminho absoluto. O caminho precisa estar dentro de uma pasta permitida pelo usuário (Configurações do canvas). O original é lido sem alteração; formatos de texto são triados na hora.",
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "caseId": { "type": "string" },
+              "path": { "type": "string", "maxLength": 1024 },
+              "label": { "type": "string", "maxLength": 120 }
+            },
+            "required": ["caseId", "path"],
+            "additionalProperties": false
+          }
+        },
+        {
+          "name": "analyze",
+          "description": "Executa a análise. level \"triagem\" relê formatos de texto (imediato); \"aprofundar\" enfileira heap dumps no Eclipse MAT (minutos; sujeito a preflight de disco/memória).",
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "caseId": { "type": "string" },
+              "artifactIds": { "type": "array", "items": { "type": "string" }, "maxItems": 100 },
+              "level": { "type": "string", "enum": ["triagem", "aprofundar"] },
+              "force": { "type": "boolean", "description": "Reexecuta mesmo com resultado em cache." }
+            },
+            "required": ["caseId"],
+            "additionalProperties": false
+          }
+        },
+        {
+          "name": "get_status",
+          "description": "Estado dos artefatos e dos jobs de análise profunda do caso.",
+          "inputSchema": { "type": "object", "properties": { "caseId": { "type": "string" } }, "required": ["caseId"], "additionalProperties": false }
+        },
+        {
+          "name": "get_overview",
+          "description": "Visão geral do caso: o que sabemos, o que não sabemos, o que os artefatos não dizem, próximo passo, amostras, cobertura e perfil.",
+          "inputSchema": { "type": "object", "properties": { "caseId": { "type": "string" } }, "required": ["caseId"], "additionalProperties": false }
+        },
+        {
+          "name": "query",
+          "description": "Consulta paginada. kind: threads | stacks | locks | classes | findings | links | dominators | objects | paths | native (heap vs. memória nativa: números por fonte, GC, NMT, javacore e leituras cruzadas; não paginado). filter aceita, conforme o kind: q, state, pool, role, locks (holds|waits), hideIdle, showInternal, status, package, growing, type, thread, includeFree, includeDiscarded, author.",
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "caseId": { "type": "string" },
+              "kind": { "type": "string", "enum": ["threads", "stacks", "locks", "classes", "findings", "links", "dominators", "objects", "paths", "native"] },
+              "snapshotId": { "type": "string" },
+              "source": { "type": "string", "enum": ["auto", "heap", "histogram"] },
+              "filter": { "type": "object" },
+              "sort": { "type": "string" },
+              "order": { "type": "string", "enum": ["asc", "desc"] },
+              "depth": { "type": "integer", "minimum": 1, "maximum": 20 },
+              "page": { "type": "integer", "minimum": 1 },
+              "pageSize": { "type": "integer", "minimum": 1, "maximum": 500 }
+            },
+            "required": ["caseId", "kind"],
+            "additionalProperties": false
+          }
+        },
+        {
+          "name": "get_thread",
+          "description": "Detalhe de uma thread: frames, locks, elos tipados e a mesma thread nas outras amostras.",
+          "inputSchema": {
+            "type": "object",
+            "properties": { "caseId": { "type": "string" }, "threadId": { "type": "string" } },
+            "required": ["caseId", "threadId"],
+            "additionalProperties": false
+          }
+        },
+        {
+          "name": "focus",
+          "description": "Leva o painel do canvas à evidência: abre um achado (findingId) ou uma vista com filtro/seleção, para o usuário ver o mesmo que o agente.",
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "caseId": { "type": "string" },
+              "findingId": { "type": "string" },
+              "view": { "type": "string", "enum": ["overview", "artifacts", "threads", "locks", "memory", "findings", "matrix", "flame", "native"] },
+              "filter": { "type": "string", "maxLength": 200, "description": "Texto de busca ou chave:valor (ex.: pool:default task, state:BLOCKED)." },
+              "selection": { "type": "string", "maxLength": 300, "description": "ID de thread, classe ou lock a destacar." },
+              "snapshotId": { "type": "string" }
+            },
+            "required": ["caseId"],
+            "additionalProperties": false
+          }
+        },
+        {
+          "name": "add_finding",
+          "description": "Registra um achado com o contrato completo de evidência. Não atribua posse, culpa ou causa a threads ou código: descreva só relações observadas, com os tipos de elo (a validação rejeita termos de atribuição).",
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "caseId": { "type": "string" },
+              "claim": { "type": "string", "minLength": 10, "maxLength": 600 },
+              "status": { "type": "string", "enum": ["observação", "hipótese", "confirmado", "descartado"] },
+              "links": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "type": { "type": "string", "enum": ["referencesFromFrame", "dominates", "hasPathToRoot", "allocatedBytesSinceGc", "allocationSample", "possiblySameThread", "tenta_adquirir", "liberou_em_wait", "estacionada_em", "possui_monitor", "possui_sincronizador"] },
+                    "from": { "type": "string" },
+                    "to": { "type": "string" },
+                    "state": { "type": "string", "enum": ["demonstrado", "corroborado", "possível", "não atribuível"] }
+                  },
+                  "required": ["type", "from", "to", "state"]
+                }
+              },
+              "evidence": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "kind": { "type": "string", "enum": ["thread", "monitor", "class", "object", "snapshot", "histogram", "artifact", "heap", "gc", "native"] },
+                    "ref": { "type": "string" },
+                    "snapshotId": { "type": "string" },
+                    "note": { "type": "string" }
+                  },
+                  "required": ["kind", "ref"]
+                }
+              },
+              "searchedNotFound": { "type": "array", "items": { "type": "string" } },
+              "falsifier": { "type": "string" },
+              "limits": { "type": "array", "items": { "type": "string" }, "minItems": 1 },
+              "nextStep": { "type": "string" },
+              "focus": {
+                "type": "object",
+                "properties": {
+                  "view": { "type": "string", "enum": ["overview", "artifacts", "threads", "locks", "memory", "findings", "matrix", "flame", "native"] },
+                  "filter": { "type": "string" },
+                  "selection": { "type": "string" },
+                  "snapshotId": { "type": "string" }
+                }
+              }
+            },
+            "required": ["caseId", "claim", "status", "links", "evidence", "searchedNotFound", "falsifier", "limits", "nextStep"],
+            "additionalProperties": false
+          }
+        },
+        {
+          "name": "request_discard",
+          "description": "Cria a PRÉVIA de descarte de um caso ou de um artefato (lista e tamanho). Nada é apagado: a execução exige clique de confirmação do usuário no canvas. Originais referenciados por caminho nunca são apagados por aqui.",
+          "inputSchema": {
+            "type": "object",
+            "properties": { "caseId": { "type": "string" }, "artifactId": { "type": "string" } },
+            "required": ["caseId"],
+            "additionalProperties": false
+          }
+        },
+        {
+          "name": "export_evidence",
+          "description": "Gera o pacote de evidências (Markdown + JSON, valores mascarados) com visão geral e achados.",
+          "inputSchema": { "type": "object", "properties": { "caseId": { "type": "string" } }, "required": ["caseId"], "additionalProperties": false }
+        },
+        {
+          "name": "configure",
+          "description": "Ajusta preferências não sensíveis do caso: título, descrição, perfil de plataforma (null = automático) e capacidade conhecida dos pools.",
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "caseId": { "type": "string" },
+              "title": { "type": "string", "maxLength": 200 },
+              "description": { "type": "string", "maxLength": 4000 },
+              "profile": { "type": ["string", "null"], "enum": ["jboss-eap", "websphere", "spring-boot", "generic", null] },
+              "poolCapacity": { "type": "object", "additionalProperties": { "type": "integer", "minimum": 1 } }
+            },
+            "required": ["caseId"],
+            "additionalProperties": false
+          }
+        }
+      ]
+    }
+  ]
+}

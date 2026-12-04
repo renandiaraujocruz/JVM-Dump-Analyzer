@@ -1,0 +1,14 @@
+{
+  "id": "generic",
+  "label": "Genérico (JVM)",
+  "validatedOn": "sintético (fixtures geradas por Workload.java em HotSpot 21 e OpenJ9 21)",
+  "signals": [],
+  "pools": [
+    { "pattern": "^(Reference Handler|Finalizer|Finalizer thread|Signal Dispatcher|Signal Reporter|Service Thread|Common-Cleaner|Attach Listener|Attach API .*|Notification Thread|C[12] CompilerThread\\d*|Sweeper thread|VM Thread|VM Periodic Task Thread|GC .*|G1 .*|JIT.*|IProfiler|Concurrent Mark Helper|Monitor Ctrl-Break|file lock watchdog|VM Runtime State Listener|ClassCache Reaper|Dump Thread|VirtualThread-unparker)$", "role": "jvm-internal", "reason": "nome de thread criada pela própria JVM" },
+    { "pattern": "^ForkJoinPool(\\.commonPool)?-", "role": "fork-join", "reason": "ForkJoinPool (parallel streams, CompletableFuture ou portadoras de virtual threads)" },
+    { "pattern": "^pool-\\d+-thread-\\d+$", "role": "executor", "reason": "nome padrão de Executors.newFixedThreadPool sem ThreadFactory" },
+    { "pattern": "^(HikariPool-\\d+ .*|C3P0PooledConnectionPool.*|PoolCleaner.*|Abandoned connection cleanup thread)$", "role": "db-pool", "reason": "thread de manutenção de pool de conexões JDBC" },
+    { "pattern": "^Timer-\\d+$", "role": "scheduler", "reason": "java.util.Timer: uma thread por Timer, tarefas em série" },
+    { "pattern": "^main$", "role": "main", "reason": "thread principal" }
+  ]
+}
