@@ -624,11 +624,11 @@ import { createAssistant } from './assistant.js';
           { k: 'name', label: 'Thread', help: 'th.name', sortable: true, render: (r) => h('span', null, r.name, r.homonyms > 1 ? h('span', { class: 'chip', title: 'há threads com o mesmo nome', text: `homônima ×${r.homonyms}` }) : null, r.virtual ? h('span', { class: 'chip', text: 'virtual' }) : null) },
           { k: 'state', label: 'Estado', help: 'th.state', sortable: true, render: (r) => h('span', null, stChip(r.state), r.stateRaw ? h('span', { class: 'muted', text: ` (${r.stateRaw})` }) : null) },
           { k: 'role', label: 'Papel', help: 'th.role', sortable: true, render: (r) => h('span', { title: r.roleReason || '', text: r.role }) },
-          { k: 'pool', label: 'Pool', help: 'th.pool', sortable: true },
+          { k: 'pool', label: 'Pool', help: 'th.pool', sortable: true, render: (r) => (r.pool ? xref(r.pool, 'Mostrar só as threads deste pool', () => upd({ pool: r.pool })) : '—') },
           { k: 'cpuMs', label: 'CPU acumulada', help: 'th.cpu', sortable: true, num: true, render: (r) => fmtMs(r.cpuMs) },
           { k: 'depth', label: 'Profundidade', help: 'th.depth', sortable: true, num: true },
           { k: 'holds', label: 'Locks detidos', help: 'th.holds', sortable: true, num: true },
-          { k: 'waitsOn', label: 'Espera por', help: 'th.waitsOn', render: (r) => (r.waitsOn ? h('span', { class: 'mono', text: `${r.waitsOn.cls || '?'} <${r.waitsOn.addr}>` }) : '') },
+          { k: 'waitsOn', label: 'Espera por', help: 'th.waitsOn', render: (r) => (r.waitsOn ? h('span', { class: 'mono' }, `${r.waitsOn.cls || '?'} `, lockLink(r.waitsOn.addr, `<${r.waitsOn.addr}>`, T.snapshotId)) : '') },
           { k: 'top', label: 'Topo da stack (frame em execução)', help: 'th.top', mono: true },
         ],
       }) : h('p', { class: 'empty', text: 'Nenhuma thread com estes filtros.' });
@@ -642,6 +642,57 @@ import { createAssistant } from './assistant.js';
   // ---------- drawer: detalhe da thread ----------
   let drawerRequest = 0;
   function closeDrawer() { ++drawerRequest; const d = $('#drawer'); d.hidden = true; d.replaceChildren(); assistant.afterRender(); }
+  // ---------- links entre vistas ----------
+  // Cada thread, lock, objeto e classe citado numa vista leva ao lugar onde ele é explicado em detalhe.
+  // Os botões param a propagação para não disparar também o clique da linha da tabela.
+  const xref = (text, title, go, mono) => h('button', { type: 'button', class: `link xref${mono ? ' mono' : ''}`, title, onclick: (e) => { e.stopPropagation(); go(); }, text });
+  const LOCK_LINKS = new Set(['tenta_adquirir', 'liberou_em_wait', 'estacionada_em', 'possui_monitor', 'possui_sincronizador']);
+  const HEAP_LINKS = new Set(['referencesFromFrame', 'dominates', 'hasPathToRoot']);
+  function threadLink(name, id, snapshotId) {
+    if (!name) return '—';
+    return xref(name, 'Abrir o detalhe desta thread', () => (id ? openThread(id) : openThreadByName(name, snapshotId)));
+  }
+  async function openThreadByName(name, snapshotId) {
+    try {
+      const res = await api('POST', C('query'), { kind: 'threads', snapshotId: snapshotId || undefined, filter: { q: name, showInternal: true }, pageSize: 200 });
+      const hit = res.rows.find((r) => r.name === name);
+      if (hit) return openThread(hit.id);
+      alertBox(`A thread "${name}" não aparece na amostra de threads ${res.snapshotLabel ? `"${res.snapshotLabel}"` : 'mais recente'}. Threads do heap dump só se ligam às amostras pelo nome; escolha outra amostra na vista Threads.`);
+    } catch (e) { alertBox(e.message); }
+  }
+  function lockLink(addr, text, snapshotId) {
+    if (!addr) return text || '—';
+    return xref(text || addr, 'Ver este lock na vista Locks', () => applyFocus({ view: 'locks', filter: `addr:${addr}`, snapshotId: snapshotId || S.lk.snapshotId, selection: addr }, true), true);
+  }
+  function classLink(cls) {
+    return xref(cls, 'Ver esta classe na tabela de classes (Memória)', () => applyFocus({ view: 'memory', filter: cls, selection: cls }, true), true);
+  }
+  function objectLink(label) {
+    const addr = (/(0x[0-9a-f]+)\s*$/i.exec(label || '') || [])[1];
+    if (!addr) return h('span', { class: 'mono', text: label || '—' });
+    return xref(label, 'Ver este objeto no heap (Memória)', () => { S.mem.heapQ = addr; S.mem.domPage = 1; S.mem.objPage = 1; applyFocus({ view: 'memory', selection: addr }, true); }, true);
+  }
+  // Destino de um elo conforme o tipo: lock → vista Locks; objeto do heap → Memória; resto fica como texto.
+  function linkTarget(l, snapshotId) {
+    if (LOCK_LINKS.has(l.type) || (!l.type && /^0x[0-9a-f]+$/i.test(l.to || ''))) return lockLink(l.to, null, snapshotId);
+    if (HEAP_LINKS.has(l.type)) return objectLink(l.to);
+    return h('span', { class: 'mono', text: l.to || '—' });
+  }
+  function evidenceRef(e) {
+    if (e.kind === 'thread') return threadLink(e.ref, null, e.snapshotId);
+    if (e.kind === 'monitor') { const [cls, addr] = String(e.ref).split(/@(?=0x)/); return addr ? [`${cls} `, lockLink(addr, `<${addr}>`, e.snapshotId)] : e.ref; }
+    if (e.kind === 'histogram') return classLink(e.ref);
+    if (e.kind === 'heap') return objectLink(e.ref);
+    return e.ref;
+  }
+  function linkLine(l, { showFrom = true, showTo = true, snapshotId } = {}) {
+    return h('div', { class: 'linkline' },
+      showFrom && l.from ? [threadLink(l.from, null, snapshotId), ' — '] : null,
+      h('span', { text: l.label || 'elo' }),
+      showTo && l.to ? [' → ', linkTarget(l, snapshotId)] : null, ' ',
+      h('span', { class: `badge lk-${String(l.state).replace(' ', '-')}`, title: l.reason || '', text: l.state }),
+      l.frame ? h('div', { class: 'mono muted small', text: `frame: ${l.frame}` }) : null);
+  }
   async function openThread(id, guided = false) {
     if (!guided) assistant.interrupt();
     S.sel = id;
@@ -653,7 +704,7 @@ import { createAssistant } from './assistant.js';
     try { t = await api('GET', C(`thread?id=${encodeURIComponent(id)}`)); } catch (e) { if (request === drawerRequest) d.replaceChildren(h('button', { type: 'button', onclick: closeDrawer, text: 'Fechar' }), h('div', { class: 'errbox', text: e.message })); return; }
     if (request !== drawerRequest) return;
     const frameList = h('ol', { class: 'frames mono', 'aria-label': 'Frames' }, t.frames.map((f) => h('li', { class: f.native ? null : (/^(java|javax|jdk|sun|com\.sun|jakarta|org\.jboss|org\.apache|org\.springframework|io\.netty|com\.ibm)\./.test(f.cls || '') ? null : 'app') },
-      f.text, f.locked.map((l) => h('span', { class: 'lockinfo', text: `↳ detém o monitor ${l.cls || '?'} <${l.addr}>` })))));
+      f.text, f.locked.map((l) => h('span', { class: 'lockinfo' }, `↳ detém o monitor ${l.cls || '?'} `, lockLink(l.addr, `<${l.addr}>`, t.snapshotId))))));
     const revealBtn = h('button', { type: 'button', onclick: async () => {
       if (!await confirmDlg('Revelar valores originais?', [h('p', { text: 'Mostra o nome e os frames sem mascaramento, só neste navegador. Nada é salvo nem enviado ao agente. O ato fica registrado no log do caso.' })], 'Revelar')) return;
       try {
@@ -672,14 +723,17 @@ import { createAssistant } from './assistant.js';
         h('dt', null, 'Pool', helpBtn('th.pool')), h('dd', { text: t.pool || '—' }),
         h('dt', null, 'CPU acumulada', helpBtn('th.cpu')), h('dd', { text: fmtMs(t.cpuMs) }),
         h('dt', null, 'Alocado desde o GC', helpBtn('th.alloc')), h('dd', { text: t.allocBytesSinceGc == null ? 'não informado' : fmtB(t.allocBytesSinceGc) }),
-        h('dt', null, 'Espera por', helpBtn('th.waitsOn')), h('dd', { class: 'mono' }, t.waitingToLock ? `monitor ${t.waitingToLock.cls || '?'} <${t.waitingToLock.addr}>` : t.parkedOn ? `estacionada em ${t.parkedOn.cls || '?'} <${t.parkedOn.addr}>` : t.waitingOn ? `wait() em ${t.waitingOn.cls || '?'} <${t.waitingOn.addr}>` : '—',
+        h('dt', null, 'Espera por', helpBtn('th.waitsOn')), h('dd', { class: 'mono' }, (() => {
+          const [pre, o] = t.waitingToLock ? ['monitor', t.waitingToLock] : t.parkedOn ? ['estacionada em', t.parkedOn] : t.waitingOn ? ['wait() em', t.waitingOn] : [];
+          return o ? [`${pre} ${o.cls || '?'} `, lockLink(o.addr, `<${o.addr}>`, t.snapshotId)] : '—';
+        })(),
           t.waitsOn && t.waitsOn.holderId ? h('div', null, 'detido por ', h('button', { type: 'button', class: 'link', onclick: () => openThread(t.waitsOn.holderId), text: 'abrir a thread detentora' })) : null),
-        h('dt', null, 'Sincronizadores detidos', helpBtn('th.ownable')), h('dd', { class: 'mono', text: t.ownable.length ? t.ownable.map((o) => `${o.cls || '?'} <${o.addr}>${o.inferred ? ' (inferido)' : ''}`).join(', ') : '—' })),
+        h('dt', null, 'Sincronizadores detidos', helpBtn('th.ownable')), h('dd', { class: 'mono' }, t.ownable.length ? t.ownable.map((o, i) => [i ? ', ' : '', `${o.cls || '?'} `, lockLink(o.addr, `<${o.addr}>`, t.snapshotId), o.inferred ? ' (inferido)' : '']) : '—')),
       h('h3', null, 'Código envolvido (frames observados)', helpBtn('th.frames')),
       h('p', { class: 'muted', text: 'Em negrito: frames fora de pacotes de JDK/servidor/framework conhecidos — em geral o código da aplicação.' }),
       frameList, h('p', null, revealBtn, helpBtn('th.reveal')),
       h('h3', null, 'Elos', helpBtn('th.links')),
-      t.links.length ? h('ul', null, t.links.map((l) => h('li', null, h('b', { text: l.label }), ' → ', h('span', { class: 'mono', text: l.to }), ' ', h('span', { class: `badge lk-${String(l.state).replace(' ', '-')}`, text: l.state }), l.frame ? h('div', { class: 'mono muted', text: `frame: ${l.frame}` }) : null, l.reason ? h('div', { class: 'muted', text: l.reason }) : null))) : h('p', { class: 'muted', text: 'Nenhum elo registrado para esta thread.' }),
+      t.links.length ? h('ul', null, t.links.map((l) => h('li', null, h('b', { text: l.label }), ' → ', linkTarget(l, t.snapshotId), ' ', h('span', { class: `badge lk-${String(l.state).replace(' ', '-')}`, text: l.state }), l.frame ? h('div', { class: 'mono muted', text: `frame: ${l.frame}` }) : null, l.reason ? h('div', { class: 'muted', text: l.reason }) : null))) : h('p', { class: 'muted', text: 'Nenhum elo registrado para esta thread.' }),
       h('h3', null, 'Nas outras amostras', helpBtn('th.across')),
       table({ caption: 'A mesma thread nas amostras', rows: t.acrossSamples, onRow: (x) => x.threadId && openThread(x.threadId), rowKey: (x) => x.threadId, cols: [
         { k: 'label', label: 'Amostra', help: 'smp.label' },
@@ -709,7 +763,7 @@ import { createAssistant } from './assistant.js';
       el.className = 'column-filter';
       return el;
     };
-    const cyc = res.cycles.length ? h('div', { class: 'errbox' }, h('b', null, 'Ciclos de espera', helpBtn('lk.cycles')), h('ul', null, res.cycles.map((c) => h('li', null, h('span', { class: 'badge', text: c.declared ? 'deadlock declarado pela JVM' : 'ciclo inferido' }), ' ', c.threads.map((t) => t.name).join(' → '), ' → (volta ao início)')))) : h('p', { class: 'muted' }, 'Nenhum ciclo de espera nesta amostra.', helpBtn('lk.cycles'));
+    const cyc = res.cycles.length ? h('div', { class: 'errbox' }, h('b', null, 'Ciclos de espera', helpBtn('lk.cycles')), h('ul', null, res.cycles.map((c) => h('li', null, h('span', { class: 'badge', text: c.declared ? 'deadlock declarado pela JVM' : 'ciclo inferido' }), ' ', c.threads.map((t, i) => [i ? ' → ' : '', threadLink(t.name, t.id)]), ' → (volta ao início)')))): h('p', { class: 'muted' }, 'Nenhum ciclo de espera nesta amostra.', helpBtn('lk.cycles'));
     return [focusBox(), h('h2', null, '4 · Locks', helpBtn('step.locks')),
       h('p', { class: 'lead', text: 'Quem detém cada lock e quem espera por ele. No grafo, threads ficam à esquerda e locks à direita; clique numa thread para ver o código envolvido.' }),
       h('div', { class: 'toolbar' }, field('Amostra', 'thr.sample', sampleSelect(smp, L.snapshotId, (v) => { L.snapshotId = v; L.page = 1; render(); })),
@@ -732,7 +786,7 @@ import { createAssistant } from './assistant.js';
   }
   function threadLinks(list) {
     if (!list.length) return '—';
-    const shown = list.slice(0, 8).map((t) => h('button', { type: 'button', class: 'link', onclick: () => openThread(t.id), text: t.name }));
+    const shown = list.slice(0, 8).map((t) => threadLink(t.name, t.id));
     return h('span', null, shown.reduce((a, b) => (a.length ? [...a, ', ', b] : [b]), []), list.length > 8 ? ` e mais ${list.length - 8}` : '');
   }
   function lockGraph(g) {
@@ -888,8 +942,8 @@ import { createAssistant } from './assistant.js';
     const card = (f) => h('article', { class: `finding${S.focusFinding === f.id ? ' hl' : ''}`, tabindex: '-1', 'data-key': f.id, 'aria-label': f.claim },
       h('div', { class: 'row' }, h('span', { class: `badge b-${f.status}`, text: f.status }), helpBtn('fd.status'), h('b', { text: f.claim }), h('span', { class: 'spacer' }), h('span', { class: 'muted', text: f.author })),
       h('dl', null,
-        h('dt', null, 'Elos', helpBtn('fd.links')), h('dd', null, f.links.length ? f.links.map((l) => h('div', null, h('span', { class: 'mono', text: l.from }), ` — ${l.label} → `, h('span', { class: 'mono', text: l.to }), ' ', h('span', { class: `badge lk-${l.state.replace(' ', '-')}`, text: l.state }))) : '—'),
-        h('dt', null, 'Evidências', helpBtn('fd.evidence')), h('dd', null, f.evidence.map((e) => h('div', { text: `${e.kind}: ${e.ref}${e.note ? ` — ${e.note}` : ''}` }))),
+        h('dt', null, 'Elos', helpBtn('fd.links')), h('dd', null, f.links.length ? f.links.map((l) => linkLine(l, { snapshotId: (f.focus && f.focus.snapshotId) || undefined })) : '—'),
+        h('dt', null, 'Evidências', helpBtn('fd.evidence')), h('dd', null, f.evidence.map((e) => h('div', null, `${e.kind}: `, evidenceRef(e), e.note ? ` — ${e.note}` : ''))),
         h('dt', null, 'Procurado e não encontrado', helpBtn('fd.searched')), h('dd', { text: f.searchedNotFound.join('; ') || '—' }),
         h('dt', null, 'O que mostraria que está errado', helpBtn('fd.falsifier')), h('dd', { text: f.falsifier }),
         h('dt', null, 'Limites', helpBtn('fd.limits')), h('dd', { text: f.limits.join('; ') }),
@@ -988,7 +1042,9 @@ import { createAssistant } from './assistant.js';
       svg.append(g);
     }
     const crumbs = h('div', { class: 'row', 'aria-label': 'Caminho da pilha' }, h('button', { type: 'button', onclick: () => { F.zoom = null; render(); }, text: 'Todas as threads' }),
-      (F.zoom || []).map((name, i) => h('button', { type: 'button', class: 'link mono', onclick: () => { F.zoom = F.zoom.slice(0, i + 1); render(); }, text: `› ${name}` })));
+      (F.zoom || []).map((name, i) => h('button', { type: 'button', class: 'link mono', onclick: () => { F.zoom = F.zoom.slice(0, i + 1); render(); }, text: `› ${name}` })),
+      F.zoom && F.zoom.length ? h('button', { type: 'button', title: 'Abrir a vista Threads filtrada pelas threads que passam por este frame',
+        onclick: () => { const fr = F.zoom[F.zoom.length - 1]; S.thr.filter = { q: fr, showInternal: true }; S.thr.snapshotId = F.snapshotId; S.thr.page = 1; S.thr.group = false; go('threads'); }, text: 'Ver threads neste frame →' }) : null);
     return [...head, h('div', { class: 'xp-src', 'data-xp-title': 'Flame graph', 'data-guide': 'flame' }, bar, crumbs, h('div', { class: 'legend' }, [['jdk', 'JDK'], ['lib', 'bibliotecas / servidor'], ['app', 'demais (em geral, aplicação)']].map(([k, t]) => h('span', null, h('i', { class: 'swatch', style: `background:hsl(${FLAME[k].h} ${FLAME[k].s}% ${FLAME[k].l + 4}%)` }), t)), helpBtn('fl.colors')),
       h('div', { class: 'flamebox' }, svg))];
   }
