@@ -66,6 +66,21 @@ test('javacore: threads, original states and missing fields stay "não informado
   assert.ok(s.threads.some((t) => t.cpuMs != null), 'CPU por thread do 3XMCPUTIME');
 });
 
+test('javacore: parses thread headers with and without rawStateValue', () => {
+  const text = [
+    '0SECTION       THREADS subcomponent dump routine',
+    '3XMTHREADINFO      "legacy" J9VMThread:0x100, omrthread_t:0x200, java/lang/Thread:0x300, state:R, prio=5',
+    '4XESTACKTRACE          at java/net/SocketInputStream.socketRead0(Native Method)',
+    '3XMTHREADINFO      "modern" J9VMThread:0x101, omrthread_t:0x201, java/lang/Thread:0x301, state:P, rawStateValue:0x80, prio=5',
+    '4XESTACKTRACE          at sun/misc/Unsafe.park(Native Method)',
+  ].join('\n');
+  const [snapshot] = parseJavacore(text);
+  assert.deepEqual(snapshot.threads.map((t) => [t.name, t.stateRaw, t.state, t.frames.length]), [
+    ['legacy', 'R', 'RUNNABLE', 1],
+    ['modern', 'P', 'WAITING', 1],
+  ]);
+});
+
 test('histograms: HotSpot pair compares within the same source', () => {
   const h1 = parseHistogram(read('hotspot', 'histo-1.txt'), { artifactId: 'h1', label: 'h1' });
   const h2 = parseHistogram(read('hotspot', 'histo-2.txt'), { artifactId: 'h2', label: 'h2' });

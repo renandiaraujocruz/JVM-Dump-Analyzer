@@ -16,6 +16,37 @@
       },
       "actions": [
         {
+          "name": "present_answer",
+          "description": "Mostra uma resposta no canvas e destaca evidências em um guia pausado (usuário pode avançar, voltar, reproduzir e parar). Use no mesmo instanceId da pergunta e informe questionId para correlacionar. Não aceita CSS, HTML nem JavaScript. Alvos: view (vista); panel (ref=título exato do painel expansível); control (ref=aria-label exato); lock-graph/lock-table/threads-table/matrix/flame/native-summary/container-limits; thread (ref=threadId); frame (ref=threadId, frameIndex a partir de zero); lock (ref=endereço); finding (ref=findingId). Obtenha IDs reais via query/get_thread. Alvos de locks exigem view=locks; matrix/flame/native/findings exigem a vista correspondente. Use steps=[] para apenas responder. Não invente evidências; a navegação é somente visual.",
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "caseId": { "type": "string" },
+              "questionId": { "type": "string", "description": "ID da pergunta recebida pelo agente; omita só para uma apresentação espontânea solicitada pelo usuário." },
+              "answer": { "type": "string", "minLength": 1, "maxLength": 12000 },
+              "steps": {
+                "type": "array", "maxItems": 30,
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "view": { "type": "string", "enum": ["overview", "artifacts", "threads", "locks", "memory", "findings", "matrix", "flame", "native", "settings"] },
+                    "target": { "type": "string", "enum": ["view", "panel", "control", "lock-graph", "lock-table", "threads-table", "matrix", "flame", "native-summary", "container-limits", "thread", "lock", "finding", "frame"] },
+                    "ref": { "type": "string", "maxLength": 300 },
+                    "frameIndex": { "type": "integer", "minimum": 0, "maximum": 10000 },
+                    "snapshotId": { "type": "string", "maxLength": 200 },
+                    "filter": { "type": "string", "maxLength": 200 },
+                    "expand": { "type": "boolean", "description": "Expandir o painel do alvo antes do destaque; apenas para alvos em painéis expansíveis." },
+                    "text": { "type": "string", "minLength": 1, "maxLength": 2000 },
+                    "durationMs": { "type": "integer", "minimum": 2000, "maximum": 60000, "description": "Pausa na reprodução automática; padrão 7000 ms." }
+                  },
+                  "required": ["view", "target", "text"], "additionalProperties": false
+                }
+              }
+            },
+            "required": ["caseId", "answer", "steps"], "additionalProperties": false
+          }
+        },
+        {
           "name": "create_case",
           "description": "Cria um caso (um problema investigado) que agrupará os artefatos. Retorna o caseId.",
           "inputSchema": {
@@ -50,7 +81,7 @@
         },
         {
           "name": "analyze",
-          "description": "Executa a análise. level \"triagem\" relê formatos de texto (imediato); \"aprofundar\" enfileira heap dumps no Eclipse MAT (minutos; sujeito a preflight de disco/memória).",
+          "description": "Executa a análise. level \"triagem\" relê formatos de texto; \"aprofundar\" enfileira heaps no Docker ou no jdmpview local configurado para PHD, sujeito a preflight de recursos.",
           "inputSchema": {
             "type": "object",
             "properties": {
@@ -75,7 +106,7 @@
         },
         {
           "name": "query",
-          "description": "Consulta paginada. kind: threads | stacks | locks | classes | findings | links | dominators | objects | paths | native (heap vs. memória nativa: números por fonte, GC, NMT, javacore e leituras cruzadas; não paginado). filter aceita, conforme o kind: q, state, pool, role, locks (holds|waits), hideIdle, showInternal, status, package, growing, type, thread, includeFree, includeDiscarded, author.",
+          "description": "Consulta paginada. kind: threads | stacks | locks | classes | findings | links | dominators | objects | paths | native (heap vs. memória nativa: números por fonte, GC, NMT, javacore e leituras cruzadas; não paginado). filter aceita, conforme o kind: q, state, pool, role, locks (holds|waits), hideIdle, showInternal, status, package, growing, type, thread, includeFree, includeDiscarded, author. Para locks: cls, addr, kind (monitor|synchronizer), holders, waiters, parked, inWait; textos buscam sem diferenciar maiúsculas, combinados antes da paginação.",
           "inputSchema": {
             "type": "object",
             "properties": {

@@ -14,7 +14,10 @@ let runtime = null;
 function getRuntime() {
   if (!runtime) {
     runtime = (async () => {
-      const app = createApp({ log });
+      const app = createApp({ log, sendToAgent: (prompt) => {
+        if (!session) throw new CanvasError('agent_unavailable', 'A sessão do agente ainda não está pronta.');
+        return session.send({ prompt });
+      } });
       const server = await startServer(app, { log });
       return { app, server };
     })();
@@ -55,6 +58,10 @@ const pStatus = (s) => ({
 });
 
 const actionHandlers = {
+  present_answer: ({ instanceId, input }) => call((app) => {
+    if (!instanceId) throw new CanvasError('invalid_input', 'present_answer precisa de um painel aberto');
+    return app.presentAnswer(instanceId, need(input, 'caseId', 'answer', 'steps'));
+  }),
   create_case: ({ input }) => call(async (app) => {
     const d = await app.createCase(need(input, 'title'), 'agente');
     return { caseId: d.id, title: maskText(d.title), profile: d.profile, next: 'Anexe artefatos com add_artifact (caminho em pasta permitida) ou peça ao usuário que arraste os arquivos no canvas.' };

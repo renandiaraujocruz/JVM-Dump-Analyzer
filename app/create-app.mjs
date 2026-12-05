@@ -20,16 +20,18 @@ import { threadKey } from '../analysis/model.mjs';
 import { PROFILE_IDS, loadProfiles } from '../analysis/profiles.mjs';
 import { fmtBytes } from '../analysis/rules.mjs';
 import * as dockerEngine from '../heap/runner-docker.mjs';
+import { runNativePhd } from '../heap/runner-jdmpview.mjs';
 import { preflight } from '../heap/preflight.mjs';
 import { buildHprofResult, buildPhdResult } from '../heap/analyzer.mjs';
+import { createAssistance } from './assistance.mjs';
 
 export class AppError extends Error { constructor(code, message) { super(message); this.code = code; } }
 const fail = (code, msg) => { throw new AppError(code, msg); };
 
-const DEFAULT_SETTINGS = { allowedRoots: [], masking: true, xmxGiB: null, maxUploadGiB: 20 };
+const DEFAULT_SETTINGS = { allowedRoots: [], masking: true, xmxGiB: null, maxUploadGiB: 20, jdmpviewPath: null };
 const VIEWS = ['overview', 'artifacts', 'threads', 'locks', 'memory', 'findings', 'matrix', 'flame', 'native', 'settings'];
 
-export function createApp({ dataDir = defaultDataDir(), log = () => {}, engine = dockerEngine, startQueue = true } = {}) {
+export function createApp({ dataDir = defaultDataDir(), log = () => {}, engine = dockerEngine, nativePhd = runNativePhd, startQueue = true, sendToAgent } = {}) {
   const casesDir = path.join(dataDir, 'cases');
   const events = new EventEmitter();
   events.setMaxListeners(100);
@@ -38,6 +40,7 @@ export function createApp({ dataDir = defaultDataDir(), log = () => {}, engine =
 
   const caseDir = (id) => safeJoin(casesDir, assertId(id, 'caseId'));
   const caseFile = (id) => path.join(caseDir(id), 'case.json');
+  const assistance = createAssistance({ caseDir, readCase, sendToAgent, emit });
 
   // ---------- settings (human-only through the UI) ----------
   async function getSettings() {
@@ -59,6 +62,15 @@ export function createApp({ dataDir = defaultDataDir(), log = () => {}, engine =
       if (patch.maxUploadGiB !== undefined) {
         if (!(Number.isInteger(patch.maxUploadGiB) && patch.maxUploadGiB >= 1 && patch.maxUploadGiB <= 200)) fail('invalid_input', 'maxUploadGiB entre 1 e 200');
         cur.maxUploadGiB = patch.maxUploadGiB;
+      }
+      if (patch.jdmpviewPath !== undefined) {
+        const p = patch.jdmpviewPath;
+        if (p !== null && (typeof p !== 'string' || !path.isAbsolute(p))) fail('invalid_input', 'jdmpview deve ser um caminho absoluto ou vazio');
+        if (p !== null) {
+          try { if (!fs.statSync(p).isFile()) fail('invalid_input', 'jdmpview deve ser um arquivo'); }
+          catch (e) { if (e instanceof AppError) throw e; fail('invalid_input', `não foi possível acessar jdmpview: ${e.message}`); }
+        }
+        cur.jdmpviewPath = p;
       }
       await writeDoc(path.join(dataDir, 'settings.json'), 'settings', cur);
       emit({ type: 'settings' });
@@ -257,20 +269,23 @@ export function createApp({ dataDir = defaultDataDir(), log = () => {}, engine =
     return v;
   }
 
-  async function deepPlan(caseId, a) {
+  async function deepPlan(caseId, a, native = false) {
     const d = await readCase(caseId);
-    const docker = await dockerInfoCached();
+    const docker = native ? null : await dockerInfoCached();
     const workDir = caseDir(caseId);
-    const pf = await preflight({ dumpBytes: a.size, workDir, docker, settings: await getSettings() });
+    const pf = await preflight({ dumpBytes: a.size, workDir, docker, settings: await getSettings(), native });
     return { d, docker, pf };
   }
 
   async function enqueueDeep(caseId, a, force) {
-    const { docker, pf } = await deepPlan(caseId, a);
-    if (!docker.available) return { artifactId: a.id, status: 'blocked', error: { code: 'engine_unavailable', message: docker.reason }, preflight: pf };
-    if (!engine.contextReady()) return { artifactId: a.id, status: 'blocked', error: { code: 'engine_missing', message: 'Motor de heap não instalado (faltam os arquivos de heap/docker).' }, preflight: pf };
+    const settings = await getSettings();
+    const nativePath = a.type === 'phd' ? settings.jdmpviewPath : null;
+    const { docker, pf } = await deepPlan(caseId, a, !!nativePath);
+    if (!nativePath && !docker.available) return { artifactId: a.id, status: 'blocked', error: { code: 'engine_unavailable', message: docker.reason }, preflight: pf };
+    if (!nativePath && !engine.contextReady()) return { artifactId: a.id, status: 'blocked', error: { code: 'engine_missing', message: 'Motor de heap não instalado (faltam os arquivos de heap/docker).' }, preflight: pf };
     if (!pf.ok) return { artifactId: a.id, status: 'blocked', error: { code: 'preflight', message: 'Fora do orçamento de disco/memória; veja os números do preflight.' }, preflight: pf };
-    const { job, reused } = await queue.enqueue({ caseId, artifactId: a.id, revision: a.revision, kind: a.type, params: { engine: 'docker-mat-1.17', xmx: pf.xmx }, force });
+    const params = nativePath ? { engine: 'jdmpview-native', executable: nativePath } : { engine: 'docker-mat-1.17', xmx: pf.xmx };
+    const { job, reused } = await queue.enqueue({ caseId, artifactId: a.id, revision: a.revision, kind: a.type, params, force });
     return { artifactId: a.id, status: job.state, jobId: job.id, reused, preflight: pf };
   }
 
@@ -283,10 +298,14 @@ export function createApp({ dataDir = defaultDataDir(), log = () => {}, engine =
     const outDir = safeJoin(caseDir(job.caseId), 'work', a.id, `r${job.revision}`);
     await fsp.rm(outDir, { recursive: true, force: true });
     await fsp.mkdir(outDir, { recursive: true });
-    const { pf } = await deepPlan(job.caseId, a);
+    const native = job.kind === 'phd' && job.params.engine === 'jdmpview-native';
+    const { pf } = await deepPlan(job.caseId, a, native);
     const phases = { parse: 'MAT: indexando o heap e gerando relatórios', locals: 'MAT: medindo objetos referenciados por frames', jdmpview: 'jdmpview: lendo o PHD (ranking de classes)', 'build-image': 'preparando a imagem do motor (primeira vez: baixa o MAT)' };
     const t0 = Date.now();
-    const r = await engine.runEngine({ jobId: job.id, kind: a.type, inputPath: file, outDir, xmx: job.params.xmx || pf.xmx, memLimitBytes: pf.memLimitBytes, signal, onLine: (l) => { const m = /^JDA-PHASE (\S+)/.exec(l); if (m) progress({ phase: phases[m[1]] || m[1], since: new Date().toISOString() }); } });
+    const onLine = (l) => { const m = /^JDA-PHASE (\S+)/.exec(l); if (m) progress({ phase: phases[m[1]] || m[1], since: new Date().toISOString() }); };
+    const r = native
+      ? await nativePhd({ executable: job.params.executable, inputPath: file, outDir, signal, onLine })
+      : await engine.runEngine({ jobId: job.id, kind: a.type, inputPath: file, outDir, xmx: job.params.xmx || pf.xmx, memLimitBytes: pf.memLimitBytes, signal, onLine });
     const heap = a.type === 'phd' ? await buildPhdResult(outDir) : await buildHprofResult(outDir);
     heap.warnings.push(...(r.warnings || []).map((w) => ({ code: 'engine_warn', text: w })));
     heap.durationMs = Date.now() - t0;
@@ -294,7 +313,7 @@ export function createApp({ dataDir = defaultDataDir(), log = () => {}, engine =
     await mutateCase(job.caseId, (doc) => { const x = doc.artifacts.find((y) => y.id === a.id); if (x) { x.status = 'ready'; x.deepAt = new Date().toISOString(); } });
     return { durationMs: heap.durationMs };
   }
-  executeJob.cleanup = async (job) => { await engine.removeContainer?.(dockerEngine.containerName(job.id)); };
+  executeJob.cleanup = async (job) => { if (job.params.engine !== 'jdmpview-native') await engine.removeContainer?.(dockerEngine.containerName(job.id)); };
 
   const queue = createQueue({ dataDir, execute: executeJob, onChange: (job) => { emit({ type: 'job', caseId: job.caseId, jobId: job.id, state: job.state, progress: job.progress }); cache.delete(job.caseId); }, log });
   if (startQueue) queue.start();
@@ -396,6 +415,12 @@ export function createApp({ dataDir = defaultDataDir(), log = () => {}, engine =
         const nameOf = (id) => { const t = snap.threads.find((x) => x.id === id); return t ? { id, name: sanitizeName(t.name), state: t.state } : { id, name: '?' }; };
         let rows = L.monitors.map((x) => P.pMonitor(x, nameOf));
         if (f.status) rows = rows.filter((x) => x.status === f.status);
+        if (f.kind) rows = rows.filter((x) => x.kind === f.kind);
+        for (const key of ['cls', 'addr', 'holders', 'waiters', 'parked', 'inWait']) {
+          if (!f[key]) continue;
+          const q = String(f[key]).toLowerCase().slice(0, 200);
+          rows = rows.filter((x) => (Array.isArray(x[key]) ? x[key].map((t) => t.name).join(' ') : String(x[key] || '')).toLowerCase().includes(q));
+        }
         if (f.q) rows = rows.filter((x) => (x.cls || '').toLowerCase().includes(String(f.q).toLowerCase()) || (x.addr || '').includes(String(f.q).toLowerCase()));
         if (!f.includeFree) rows = rows.filter((x) => x.status !== 'livre');
         return { kind, snapshotId: snap.id, cycles: L.cycles.map((c) => ({ declared: c.declared, status: c.status, threads: c.threads.map(nameOf) })), ...page(rows, input) };
@@ -593,11 +618,14 @@ export function createApp({ dataDir = defaultDataDir(), log = () => {}, engine =
     if (p.target.kind === 'case') {
       await queue.cancelFor({ caseId });
       await queue.removeFor({ caseId });
-      await fsp.rm(caseDir(caseId), { recursive: true, force: true });
-      await audit(path.join(dataDir, 'global'), 'discard_case', { by, caseId, files: p.fileCount, bytes: p.totalBytes });
-      cache.delete(caseId);
-      emit({ type: 'cases' });
-      return { discarded: 'case', caseId, files: p.fileCount, bytes: p.totalBytes };
+      return withLock(path.join(caseDir(caseId), '.lock'), async () => {
+        await readCase(caseId);
+        await fsp.rm(caseDir(caseId), { recursive: true, force: true });
+        await audit(path.join(dataDir, 'global'), 'discard_case', { by, caseId, files: p.fileCount, bytes: p.totalBytes });
+        cache.delete(caseId);
+        emit({ type: 'cases' });
+        return { discarded: 'case', caseId, files: p.fileCount, bytes: p.totalBytes };
+      });
     }
     const aid = p.target.artifactId;
     await queue.cancelFor({ caseId, artifactId: aid });
@@ -662,7 +690,7 @@ export function createApp({ dataDir = defaultDataDir(), log = () => {}, engine =
   // ---------- data for the UI views (masked) ----------
   async function uiMatrix(caseId) {
     const { m } = await loadModel(caseId);
-    const mx = buildMatrix(m.samples.filter((s) => s.capabilities.monitors !== 'unavailable'));
+    const mx = buildMatrix(m.samples.filter((s) => s.capabilities.monitors !== 'unavailable'), Infinity);
     mx.columns = mx.columns.map((c) => ({ ...c, label: sanitizeName(c.label) }));
     mx.rows = mx.rows.map((r) => ({ ...r, name: sanitizeName(r.name), pool: sanitizeName(r.pool), cells: r.cells.map((c) => (c ? { ...c, top: c.top ? sanitizeName(c.top, 300) : null, sig: undefined } : null)) }));
     return mx;
@@ -680,8 +708,8 @@ export function createApp({ dataDir = defaultDataDir(), log = () => {}, engine =
     const snap = pickSnapshot(m, snapshotId);
     if (!snap) return null;
     const L = m.locks.get(snap.id);
-    const mons = L.monitors.filter((x) => x.status !== 'livre' && (x.contended || x.holders.length));
-    const tids = new Set(mons.flatMap((x) => [...x.holders, ...x.waiters, ...x.parked]));
+    const mons = L.monitors.filter((x) => x.status !== 'livre');
+    const tids = new Set(mons.flatMap((x) => [...x.holders, ...x.waiters, ...x.parked, ...x.released]));
     const cyc = new Set(L.cycles.flatMap((c) => c.threads));
     return {
       snapshotId: snap.id,
@@ -712,6 +740,7 @@ export function createApp({ dataDir = defaultDataDir(), log = () => {}, engine =
     addArtifactByPath, addArtifactUpload, getArtifact, analyze, status, query, getThread, getOverview,
     addFinding, reviewFinding, getInstance, setInstance, focus, requestDiscard, cancelDiscard, executeDiscard,
     exportEvidence, reveal, uiMatrix, uiFlame, uiLockGraph, uiNative, uiHeap, health, loadModel,
+    getAssistance: assistance.read, askAgent: assistance.ask, presentAnswer: assistance.present,
     readAudit: (caseId) => readAudit(caseDir(caseId)), cancelJob: (id) => queue.cancel(id), queue,
     profiles: () => Object.values(loadProfiles()).map((p) => ({ id: p.id, label: p.label, validatedOn: p.validatedOn })),
     close: () => queue.stop(),

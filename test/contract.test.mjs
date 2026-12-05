@@ -98,7 +98,7 @@ test('tooltips (V11): every help key used by the UI exists, and every entry is c
   const prefixes = [...new Set([...keys].map((k) => k.split('.')[0]))].map((p) => p.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
   const re = new RegExp(`['"\`]((?:${prefixes.join('|')})\\.[\\w.-]*\\w)['"\`]`, 'g');
   const used = new Set();
-  for (const f of ['ui/app.js', 'ui/index.html', 'analysis/links.mjs']) for (const m of fs.readFileSync(path.join(ROOT, f), 'utf8').matchAll(re)) used.add(m[1]);
+  for (const f of ['ui/app.js', 'ui/assistant.js', 'ui/index.html', 'analysis/links.mjs']) for (const m of fs.readFileSync(path.join(ROOT, f), 'utf8').matchAll(re)) used.add(m[1]);
   assert.ok(used.size > 50, `poucas chaves encontradas (${used.size}); o padrão de busca mudou?`);
   assert.deepEqual([...used].filter((k) => !keys.has(k)), []);
   for (const k of keys) {

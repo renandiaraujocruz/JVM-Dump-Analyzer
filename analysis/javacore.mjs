@@ -106,7 +106,7 @@ export function parseJavacore(text, { artifactId = 'a', label = 'javacore' } = {
     if (t === '1XMCURTHDINFO') { currentThreadNext = true; continue; }
     if (t === '3XMTHREADINFO') {
       if (/^Anonymous native thread/.test(rest.trim())) { nativeThreads.anonymous++; cur = null; continue; }
-      const m = /^"(.*)" J9VMThread:(0x[0-9A-Fa-f]+), omrthread_t:\S+, java\/lang\/Thread:(0x[0-9A-Fa-f]+|<null>), state:(\w+), rawStateValue:(\S+), prio=(\d+)/.exec(rest.trim());
+      const m = /^"(.*)" J9VMThread:(0x[0-9A-Fa-f]+), omrthread_t:\S+, java\/lang\/Thread:(0x[0-9A-Fa-f]+|<null>), state:(\w+), (?:rawStateValue:\S+, )?prio=(\d+)/.exec(rest.trim());
       if (!m) { cur = null; continue; }
       if (currentThreadNext) { out.currentThread = m[1]; currentThreadNext = false; cur = null; continue; }
       cur = {

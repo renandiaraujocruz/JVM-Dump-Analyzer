@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>JVM Dump Analyzer</title>
 <link rel="stylesheet" href="/app.css">
-<script src="/app.js" defer></script>
+<script src="/app.js" type="module"></script>
 </head>
 <body>
 <a class="skip" href="#main">Ir para o conteúdo</a>
@@ -19,6 +19,8 @@
 <div id="banner" role="alert" hidden></div>
 <div class="layout">
   <nav aria-label="Etapas da análise" id="nav">
+    <button type="button" class="nav-arrow" id="navPrev" aria-label="Ver opções anteriores do menu" aria-controls="navItems"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button>
+    <div id="navItems">
     <p class="navsub">Etapas da análise</p>
     <ol class="steps">
       <li><button type="button" data-view="artifacts"><b>1</b><span>Artefatos</span></button></li>
@@ -35,11 +37,16 @@
       <li><button type="button" data-view="native" aria-label="Heap vs. nativo" title="Heap vs. nativo"><b aria-hidden="true">◧</b><span>Heap vs. nativo</span></button></li>
       <li><button type="button" data-view="settings" aria-label="Configurações" title="Configurações"><b aria-hidden="true">⚙</b><span>Configurações</span></button></li>
     </ul>
+    </div>
+    <button type="button" class="nav-arrow" id="navNext" aria-label="Ver próximas opções do menu" aria-controls="navItems"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
   </nav>
   <main id="main" tabindex="-1"></main>
   <aside id="drawer" aria-label="Detalhe" hidden></aside>
 </div>
 <div id="status" class="sr" role="status" aria-live="polite"></div>
+<button type="button" id="askAgent" aria-controls="assistantPanel" aria-expanded="false">Perguntar ao agente</button>
+<section id="assistantPanel" aria-label="Assistente do caso" hidden></section>
+<div id="guideHighlight" aria-hidden="true" hidden></div>
 <div id="tip" role="tooltip" hidden></div>
 <dialog id="helpDlg" aria-labelledby="helpTitle"><form method="dialog"><h2 id="helpTitle"></h2><div id="helpBody"></div><menu><button value="close" class="primary">Fechar</button></menu></form></dialog>
 <dialog id="dlg" aria-labelledby="dlgTitle"><form method="dialog" id="dlgForm"><h2 id="dlgTitle"></h2><div id="dlgBody"></div><menu><button value="cancel" type="submit" formnovalidate>Cancelar</button><button value="ok" id="dlgOk" class="primary" type="submit">OK</button></menu></form></dialog>

@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { createAuth } from './auth.mjs';
 
 const UI_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'ui');
-const STATIC = { '/app.css': 'text/css; charset=utf-8', '/app.js': 'text/javascript; charset=utf-8', '/help.pt-BR.json': 'application/json; charset=utf-8' };
+const STATIC = { '/app.css': 'text/css; charset=utf-8', '/app.js': 'text/javascript; charset=utf-8', '/assistant.js': 'text/javascript; charset=utf-8', '/help.pt-BR.json': 'application/json; charset=utf-8' };
 const CSP = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors *";
 const STATUS = { invalid_input: 400, invalid_finding: 400, path_rejected: 400, unsupported: 415, too_large: 413, not_found: 404, forbidden: 403, busy: 409, source_missing: 409, source_changed: 409, storage_corrupt: 500, storage_version: 500 };
 
@@ -54,6 +54,10 @@ export async function startServer(app, { log = () => {}, host = '127.0.0.1', por
     const seg = p.split('/').filter(Boolean).slice(1); // after "api"
     const q = Object.fromEntries(url.searchParams);
     const by = 'usuário';
+    if (seg[0] === 'assistance') {
+      if (req.method === 'GET' && seg.length === 1) return send(res, 200, await app.getAssistance(q.instance, q.caseId));
+      if (req.method === 'POST' && seg[1] === 'ask' && seg.length === 2) return send(res, 200, await app.askAgent(await readJson(req)));
+    }
 
     if (seg[0] === 'events' && req.method === 'GET') {
       res.writeHead(200, { 'Content-Type': 'text/event-stream; charset=utf-8', 'Cache-Control': 'no-store', Connection: 'keep-alive' });

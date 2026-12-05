@@ -18,9 +18,9 @@ export const offlineEngine = {
 export function tmpDir(prefix = 'jda-test-') { return fs.mkdtempSync(path.join(os.tmpdir(), prefix)); }
 
 /** A fresh app over a temp data dir; `roots` are added as allowed roots. */
-export async function makeApp({ roots = [] } = {}) {
+export async function makeApp({ roots = [], sendToAgent } = {}) {
   const dataDir = tmpDir('jda-data-');
-  const app = createApp({ dataDir, engine: offlineEngine, startQueue: false });
+  const app = createApp({ dataDir, engine: offlineEngine, startQueue: false, sendToAgent });
   if (roots.length) await app.updateSettings({ allowedRoots: roots });
   return { app, dataDir, done: () => { app.close(); fs.rmSync(dataDir, { recursive: true, force: true }); } };
 }

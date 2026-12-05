@@ -27,11 +27,11 @@ git clone https://github.com/renandiaraujocruz/JVM-Dump-Analyzer "$env:USERPROFI
 git clone https://github.com/renandiaraujocruz/JVM-Dump-Analyzer ~/.copilot/extensions/jvm-dump-analyzer               # Linux / macOS
 ```
 
-Se `COPILOT_HOME` estiver definido, use `$COPILOT_HOME/extensions/jvm-dump-analyzer`. Não há dependências para instalar: o runtime do Copilot fornece o SDK. O Docker só é necessário para a análise profunda de heap dumps. Para atualizar, rode `git pull` na mesma pasta.
+Se `COPILOT_HOME` estiver definido, use `$COPILOT_HOME/extensions/jvm-dump-analyzer`. Não há dependências para instalar: o runtime do Copilot fornece o SDK. A análise profunda usa Docker ou, para PHD, um jdmpview local configurado pelo usuário. Para atualizar, rode `git pull` na mesma pasta.
 
 ## Fluxo na interface
 
-1. **Artefatos**: arraste os arquivos ou informe um caminho dentro de uma pasta permitida. Os formatos de texto são triados na hora; heap dumps têm o botão **Aprofundar** (Eclipse MAT).
+1. **Artefatos**: arraste os arquivos ou informe um caminho dentro de uma pasta permitida. Os formatos de texto são triados na hora; heap dumps têm o botão **Aprofundar**.
 2. **Visão geral**: o que sabemos, o que não sabemos, o que estes artefatos não dizem e o próximo passo. Mostra também amostras, cobertura e perfil de plataforma (JBoss EAP, WebSphere, Spring Boot ou genérico).
 3. **Threads**: filtros, ordenação, busca dentro das stacks e agrupamento por stack. O detalhe da thread traz os frames, os locks, os elos e a mesma thread nas outras amostras.
 4. **Locks**: grafo e tabela. Separa o deadlock declarado pela JVM do ciclo inferido.
@@ -48,7 +48,24 @@ Todo campo tem um ⓘ. Passar o mouse mostra o resumo; clicar mostra o detalhe (
 
 Tabelas, grafo de locks, matriz, flame graph, gráfico de GC e blocos de texto têm o botão **⤢ Expandir**, que abre o painel em tela cheia. Para fechar, use **Fechar** ou Esc. O painel continua expandido depois de ordenar ou filtrar.
 
+Em painéis estreitos, as setas nas extremidades percorrem o menu horizontal. Os detalhes de threads sobrepõem parte da vista, sem bloquear a seleção de outras linhas na faixa restante. Buscas mantêm o foco e a posição do cursor nas atualizações.
+
+- **Grafo de locks:** zoom −/+, legenda clicável e limite de 80, 200, 500 ou todos os nós de cada tipo. Ciclos e locks disputados têm prioridade; os totais informam threads, locks e conexões ocultos por filtro ou corte. O limite pode esconder evidências: selecione **todos** e reative a legenda para uma visão sem cortes. A tabela tem filtros independentes por coluna, combinados antes da paginação.
+- **Matriz:** busca por thread/frame, filtro de pool e mesma stack, legenda de estados clicável, zoom e limite de 100, 400, 1000 ou todas as threads. Os filtros são aplicados ao conjunto completo, antes do corte visual.
+- **Flame graph:** largura selecionável com rolagem horizontal, botão **Pilha pai**, caminho clicável de ancestrais e reset completo. A largura conta threads, não tempo de CPU.
+- **Contêiner:** memória em bytes também aparece em unidades legíveis, preservando o valor original e marcadores de ausência de limite.
+
 O tema segue o do VS Code (claro, escuro ou alto contraste), por isso não há botão de tema.
+
+### Perguntas e respostas guiadas
+
+Use **Perguntar ao agente** no canto inferior do canvas. O botão envia sua pergunta à conversa que abriu o painel, via `session.send` do Copilot SDK. Há aviso de consumo de modelo antes do envio. O contexto automático contém apenas IDs de caso, painel, vista, amostra e seleção — não HTML, capturas de tela, valores revelados ou configurações. A pergunta passa pelo mascaramento; ainda assim, não cole segredos.
+
+O agente responde pela ação **`present_answer`**, com `caseId`, `questionId`, `answer` e `steps`. Cada etapa informa `view`, `target`, `text` e, quando necessário, `ref`, `snapshotId`, `frameIndex` (a partir de zero) ou `expand`. Os alvos são semânticos: grafo/tabela de locks, tabela de threads, matriz, flame graph, resumo de memória, limites do contêiner, thread, lock, achado ou frame. `panel` usa o título exato de um painel; `control` usa o rótulo acessível exato. Não são aceitos seletores CSS ou scripts.
+
+O canvas navega, rola até o alvo e desenha um destaque sem bloquear os cliques. O guia começa na primeira etapa, **pausado**. Use **Anterior/Próxima**, **Reproduzir**, **Pausar**, **Retomar etapa** e **Parar guia**. A reprodução espera `durationMs` por etapa (padrão 7 s; 2–60 s), pausa ao ocultar o canvas ou explorar a vista e termina na última etapa. Alvos indisponíveis geram aviso e pausa. Respostas sem percurso usam `steps: []`.
+
+A última pergunta e apresentação de cada caso/painel ficam em `extension-data/jvm-dump-analyzer/cases/<caseId>/assistance/<instanceId>.json`, com escrita atômica e bloqueio. Uma nova pergunta substitui a anterior naquele caso/painel; respostas correlacionadas a perguntas antigas ou de outro painel são rejeitadas. Reabrir o painel conserva a resposta e reinicia a apresentação pausada, sem reiniciar automaticamente o percurso. Descartar o caso também remove suas perguntas e respostas, dentro da prévia e confirmação existentes. Esta integração usa somente o contrato do Copilot SDK; um navegador avulso sem sessão conectada informa erro, sem fingir que enviou.
 
 ## Ações do agente
 
@@ -63,6 +80,7 @@ O tema segue o do VS Code (claro, escuro ou alto contraste), por isso não há b
 | `query` | Consultas: `threads`, `stacks`, `locks`, `classes`, `findings`, `links`, `dominators`, `objects`, `paths`, `native` (heap vs. memória nativa, mesmo conteúdo da vista) |
 | `get_thread` | Detalhe de uma thread |
 | `focus` | Leva o painel do usuário à evidência |
+| `present_answer` | Mostra uma resposta e um percurso de destaques pausado; permite navegação visual guiada |
 | `add_finding` | Registra um achado; exige `claim`, `status`, `links`, `evidence`, `searchedNotFound`, `falsifier`, `limits` e `nextStep` |
 | `request_discard` | Cria **só a prévia** do descarte |
 | `export_evidence` | Gera Markdown + JSON mascarado |
@@ -84,7 +102,7 @@ Pelas ações, o agente recebe apenas metadados por allowlist:
 
 ## Motor de heap (Eclipse MAT via Docker)
 
-A análise profunda de HPROF e PHD usa o MAT 1.17 dentro de um contêiner. O contêiner monta o dump só para leitura e trabalha na pasta privada do caso. Antes de começar, o preflight mede disco, memória do Docker e RAM; fora do orçamento, o job não inicia e a interface mostra os números.
+Por padrão, a análise profunda usa um contêiner: MAT 1.17 para HPROF e jdmpview para PHD. O contêiner monta o dump só para leitura e trabalha na pasta privada do caso. Antes de começar, o preflight mede disco, memória do Docker e RAM; fora do orçamento, o job não inicia e a interface mostra os números.
 
 A imagem é construída automaticamente na primeira análise profunda, a partir de `heap/docker/`. Base: `ibm-semeru-runtimes:open-21-jdk`. O build baixa o MAT 1.17.0 de `download.eclipse.org` e confere o sha256 fixado; só ele usa a rede. A tag é `jda-mat:1.17-<hash dos arquivos do contexto>`, de modo que editar um script gera uma imagem nova. Os jobs rodam com `--network none`. A imagem atende apenas amd64.
 
@@ -93,7 +111,9 @@ Conteúdo de `heap/docker/`:
 - `run-phd.sh` + `phd.cmds`: `jdmpview` com `info class`, que gera `phd-info.txt`.
 - Protocolo com a extensão: `JDA-PHASE`, `JDA-WARN` e `JDA-DONE` no stdout. Saída 137 ou `OutOfMemoryError` é tratada como falta de memória.
 
-Se o Docker não estiver disponível, **Aprofundar** responde com o motivo, também visível em **Configurações → Saúde do ambiente**. A triagem de texto (thread dumps, javacores, histogramas, GC log, NMT, JSON) funciona sem Docker.
+Se o Docker não estiver disponível, **Aprofundar** responde com o motivo para HPROF e para PHD sem jdmpview local. O estado também aparece em **Configurações → Saúde do ambiente**. A triagem de texto funciona sem Docker.
+
+Para PHD, o usuário também pode configurar em **Configurações → Motor de heap** o caminho absoluto de um `jdmpview` confiável já instalado. Com esse caminho, PHD roda localmente, fora do contêiner, sem isolamento de rede ou limite de recursos do Docker; limpe o campo para voltar ao Docker. HPROF continua usando o MAT em Docker. Os resultados ficam na pasta privada do caso.
 
 ## Modo standalone
 

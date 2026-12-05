@@ -18,7 +18,8 @@ function req(port, { method = 'GET', path = '/', headers = {}, body } = {}) {
 }
 
 test('http: host, cookie and origin checks', async () => {
-  const { app, done } = await makeApp();
+  let sent = 0;
+  const { app, done } = await makeApp({ sendToAgent: async () => { sent++; return 'message-http'; } });
   const srv = await startServer(app);
   try {
     const url = new URL(srv.urlFor('jda-1'));
@@ -38,5 +39,14 @@ test('http: host, cookie and origin checks', async () => {
     assert.equal((await req(port, { ...mut, headers: { cookie, origin: 'http://evil.example', 'content-type': 'application/json' } })).status, 403);
     const ok = await req(port, { ...mut, headers: { cookie, origin: srv.origin, 'content-type': 'application/json' } });
     assert.ok(ok.status < 300, `${ok.status} ${ok.body}`);
+    const ask = { method: 'POST', path: '/api/assistance/ask', body: { instanceId: 'jda-1', caseId: JSON.parse(ok.body).id, view: 'locks', question: 'O que estas relações indicam?' } };
+    assert.equal((await req(port, { ...ask, headers: { cookie, origin: 'http://evil.example' } })).status, 403);
+    assert.equal(sent, 0);
+    assert.equal((await req(port, { path: '/api/assistance?instance=jda-1' })).status, 401);
+    const asked = await req(port, { ...ask, headers: { cookie, origin: srv.origin } });
+    assert.equal(asked.status, 200);
+    assert.equal(sent, 1);
+    const state = await req(port, { path: `/api/assistance?instance=jda-1&caseId=${ask.body.caseId}`, headers: { cookie } });
+    assert.equal(JSON.parse(state.body).question.status, 'sent');
   } finally { await srv.close(); done(); }
 });

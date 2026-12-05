@@ -5,7 +5,7 @@ import os from 'node:os';
 const GiB = 1024 ** 3;
 const MiB = 1024 ** 2;
 
-export async function preflight({ dumpBytes, workDir, docker, settings = {} }) {
+export async function preflight({ dumpBytes, workDir, docker, settings = {}, native = false }) {
   const checks = [];
   let freeDisk = null;
   try { const s = await fs.statfs(workDir); freeDisk = Number(s.bavail) * Number(s.bsize); } catch { /* unsupported */ }
@@ -16,9 +16,9 @@ export async function preflight({ dumpBytes, workDir, docker, settings = {} }) {
   const xmxBytes = settings.xmxGiB ? settings.xmxGiB * GiB : suggested;
   const memLimit = xmxBytes + 768 * MiB;
   const dockerMem = docker && docker.memTotal ? docker.memTotal : null;
-  checks.push({ id: 'docker-mem', label: 'Memória do Docker', need: memLimit, have: dockerMem, ok: dockerMem == null || dockerMem >= memLimit });
+  if (!native) checks.push({ id: 'docker-mem', label: 'Memória do Docker', need: memLimit, have: dockerMem, ok: dockerMem == null || dockerMem >= memLimit });
   const free = os.freemem();
-  checks.push({ id: 'ram', label: 'RAM livre na máquina', need: memLimit, have: free, ok: true, advisory: free < memLimit ? 'pouca RAM livre: a análise pode ficar lenta ou o Docker pode encerrar o contêiner' : null });
+  checks.push({ id: 'ram', label: 'RAM livre na máquina', need: memLimit, have: free, ok: true, advisory: free < memLimit ? (native ? 'pouca RAM livre: a análise local pode ficar lenta' : 'pouca RAM livre: a análise pode ficar lenta ou o Docker pode encerrar o contêiner') : null });
   const ok = checks.every((c) => c.ok);
-  return { ok, xmx: `${Math.round(xmxBytes / GiB)}g`, xmxBytes, memLimitBytes: memLimit, suggestedXmxBytes: suggested, checks };
+  return { ok, xmx: native ? null : `${Math.round(xmxBytes / GiB)}g`, xmxBytes, memLimitBytes: memLimit, suggestedXmxBytes: suggested, checks };
 }

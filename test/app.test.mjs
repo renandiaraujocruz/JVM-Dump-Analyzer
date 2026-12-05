@@ -100,3 +100,57 @@ test('agent cannot reach files outside allowed roots', async () => {
     await assert.rejects(app.addArtifactByPath(c.id, { path: outside }, 'agente'), (e) => e.code === 'path_rejected');
   } finally { done(); }
 });
+
+test('lock column filters combine before pagination and graph includes wait-only threads', async () => {
+  const root = tmpDir('jda-lock-filters-');
+  const dump = `Full thread dump OpenJDK 64-Bit Server VM (21):
+"holder" #1 prio=5 tid=0x101 nid=0x201 runnable
+   java.lang.Thread.State: RUNNABLE
+    at app.Work.run(Work.java:1)
+    - locked <0xabc> (a app.Gate)
+
+"blocked" #2 prio=5 tid=0x102 nid=0x202 waiting for monitor entry
+   java.lang.Thread.State: BLOCKED (on object monitor)
+    at app.Work.run(Work.java:2)
+    - waiting to lock <0xabc> (a app.Gate)
+
+"only-wait" #3 prio=5 tid=0x103 nid=0x203 in Object.wait()
+   java.lang.Thread.State: WAITING (on object monitor)
+    at java.lang.Object.wait(Native Method)
+    - waiting on <0xdef> (a app.Signal)
+`;
+  const { app, done } = await makeApp({ roots: [root] });
+  try {
+    const c = await app.createCase({ title: 'Filtros de locks' }, 'usuário');
+    await app.addArtifactByPath(c.id, { path: writeFix(root, 'locks.txt', dump) }, 'usuário');
+    await app.analyze(c.id, {});
+    const res = await app.query(c.id, { kind: 'locks', filter: { cls: 'gate', addr: 'ABC', kind: 'monitor', status: 'disputado', holders: 'HOLDER', waiters: 'blocked' }, pageSize: 1 });
+    assert.equal(res.total, 1);
+    assert.equal(res.rows[0].addr, '0xabc');
+    const empty = await app.query(c.id, { kind: 'locks', filter: { holders: 'absent' } });
+    assert.equal(empty.total, 0);
+    const waiting = await app.query(c.id, { kind: 'locks', filter: { inWait: 'only-wait' } });
+    assert.equal(waiting.total, 1);
+    const graph = await app.uiLockGraph(c.id);
+    const thread = graph.threads.find((t) => t.name === 'only-wait');
+    assert.ok(thread);
+    assert.ok(graph.edges.some((e) => e.from === thread.id && e.type === 'liberou_em_wait'));
+    assert.ok(graph.monitors.some((m) => m.addr === '0xdef'));
+  } finally { done(); }
+});
+
+test('UI matrix returns threads beyond the old 400-row cut for client filtering', async () => {
+  const root = tmpDir('jda-matrix-all-');
+  const dump = 'Full thread dump OpenJDK 64-Bit Server VM (21):\n' + Array.from({ length: 405 }, (_, i) =>
+    `"worker-${i}" #${i + 1} prio=5 tid=0x${(i + 256).toString(16)} nid=0x${(i + 1024).toString(16)} runnable\n   java.lang.Thread.State: RUNNABLE\n    at app.Work.run(Work.java:1)\n`).join('\n');
+  const { app, done } = await makeApp({ roots: [root] });
+  try {
+    const c = await app.createCase({ title: 'Matriz completa' }, 'usuário');
+    await app.addArtifactByPath(c.id, { path: writeFix(root, 'matrix.txt', dump) }, 'usuário');
+    await app.analyze(c.id, {});
+    const mx = await app.uiMatrix(c.id);
+    assert.equal(mx.total, 405);
+    assert.equal(mx.rows.length, 405);
+    assert.equal(mx.truncated, false);
+  } finally { done(); }
+});

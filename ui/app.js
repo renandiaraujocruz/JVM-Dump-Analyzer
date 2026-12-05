@@ -1,4 +1,5 @@
 'use strict';
+import { createAssistant } from './assistant.js';
 // JVM Dump Analyzer — client. Vanilla JS; every untrusted value goes through textContent (never innerHTML).
 (() => {
   const $ = (s, r = document) => r.querySelector(s);
@@ -7,10 +8,19 @@
     iid: (params.get('instance') || 'navegador').slice(0, 128), caseId: null, view: 'artifacts', cases: [], settings: null, health: null,
     profiles: [], status: null, help: {}, focusSeq: 0, focusFinding: null, sel: null, renderTok: 0,
     thr: { snapshotId: null, filter: {}, sort: 'name', order: 'asc', page: 1, group: false },
-    lk: { snapshotId: null, filter: {}, page: 1 },
+    lk: { snapshotId: null, filter: {}, page: 1, limit: 80, zoom: 0.8, hidden: [] },
+    mx: { filter: {}, limit: 400, zoom: 1, hidden: [] },
     mem: { filter: {}, sort: 'bytes', order: 'desc', page: 1, objPage: 1, domPage: 1 },
-    fd: { status: '' }, flame: { mode: 'top-down', snapshotId: null, includeIdle: false, zoom: null },
+    fd: { status: '' }, flame: { mode: 'top-down', snapshotId: null, includeIdle: false, zoom: null, width: 1600 },
   };
+  const graphLayouts = new WeakMap();
+  const graphObserver = new ResizeObserver((entries) => {
+    for (const { target } of entries) graphLayouts.get(target)?.();
+  });
+  const assistant = createAssistant({ h, helpBtn, api, navigate: navigateGuide, resolve: resolveGuideTarget,
+    context: () => ({ instanceId: S.iid, caseId: S.caseId, view: S.view,
+      snapshotId: ({ threads: S.thr, locks: S.lk, flame: S.flame }[S.view] || {}).snapshotId || undefined,
+      selection: S.sel || undefined }) });
 
   const TYPE_LABEL = {
     'threaddump-hotspot': 'Thread dump HotSpot', 'threaddump-json': 'Thread dump JSON', javacore: 'javacore OpenJ9', histogram: 'Histograma',
@@ -43,7 +53,7 @@
   const s = (tag, attrs = {}, ...kids) => h(tag, { ...attrs, svg: true }, ...kids);
   const fmtB = (n) => {
     if (n == null || !Number.isFinite(n)) return '—';
-    const a = Math.abs(n); const u = ['B', 'KiB', 'MiB', 'GiB', 'TiB']; let i = 0; let v = a;
+    const a = Math.abs(n); const u = ['B', 'KiB', 'MiB', 'GiB', 'TiB', 'PiB', 'EiB']; let i = 0; let v = a;
     while (v >= 1024 && i < u.length - 1) { v /= 1024; i++; }
     return (n < 0 ? '−' : '') + (i ? v.toFixed(v < 10 ? 2 : 1) : v) + ' ' + u[i];
   };
@@ -100,7 +110,7 @@
     const thead = h('thead', null, h('tr', null, cols.map((c) => {
       const active = sort === c.k;
       const label = c.sortable ? h('button', { type: 'button', class: 'sort', onclick: () => onSort(c.k), text: c.label + (active ? (order === 'asc' ? ' ▲' : ' ▼') : '') }) : c.label;
-      return h('th', { scope: 'col', class: c.num ? 'num' : null, 'aria-sort': active ? (order === 'asc' ? 'ascending' : 'descending') : null }, label, helpBtn(c.help));
+      return h('th', { scope: 'col', class: c.num ? 'num' : null, 'aria-sort': active ? (order === 'asc' ? 'ascending' : 'descending') : null }, label, helpBtn(c.help), c.filter || null);
     })));
     const tbody = h('tbody', null, rows.map((r) => {
       const key = rowKey ? rowKey(r) : null;
@@ -109,7 +119,7 @@
       for (const c of cols) { const v = c.render ? c.render(r) : r[c.k]; tr.append(h('td', { class: (c.num ? 'num ' : '') + (c.mono ? 'mono' : '') }, v == null ? '—' : v)); }
       return tr;
     }));
-    return h('table', { class: cls || null }, caption ? h('caption', { class: 'sr', text: caption }) : null, thead, tbody);
+    return h('table', { class: cls || null, 'data-guide': { Threads: 'threads-table', Locks: 'lock-table' }[caption] }, caption ? h('caption', { class: 'sr', text: caption }) : null, thead, tbody);
   }
   function pager(res, onPage) {
     const pages = Math.max(1, Math.ceil(res.total / res.pageSize));
@@ -160,7 +170,7 @@
         const title = xpTitle(el);
         const nth = root.querySelectorAll(`.xp[data-xp-t="${CSS.escape(title)}"]`).length;
         const btn = h('button', { type: 'button', class: 'xp-btn', 'aria-expanded': 'false', title: 'Ocupar a tela inteira para ver melhor (Esc fecha)' }, h('span', { class: 'xp-ico', 'aria-hidden': 'true', text: '⤢' }), h('span', { class: 'xp-lbl', text: 'Expandir' }));
-        const wrap = h('section', { class: `xp${el.matches('table') ? ' xp-table' : ''}`, 'aria-label': title, 'data-xp-t': title, 'data-xp-key': `${S.view}|${title}|${nth}` });
+        const wrap = h('section', { class: `xp${el.matches('table') ? ' xp-table' : ''}${el.matches('.lock-layout') ? ' xp-graph' : ''}`, 'aria-label': title, 'data-xp-t': title, 'data-xp-key': `${S.view}|${title}|${nth}` });
         const body = h('div', { class: 'xp-body' });
         const prev = el.previousElementSibling; const next = el.nextElementSibling;
         el.replaceWith(wrap);
@@ -177,7 +187,7 @@
     document.body.classList.toggle('xp-open', !!document.querySelector('.xp.full'));
   }
   document.addEventListener('keydown', (ev) => {
-    if (ev.key !== 'Escape' || document.querySelector('dialog[open]')) return;
+    if (ev.defaultPrevented || ev.key !== 'Escape' || document.querySelector('dialog[open]')) return;
     const dr = $('#drawer');
     if (!dr.hidden && dr.contains(document.activeElement)) { ev.preventDefault(); closeDrawer(); return; }
     const full = document.querySelector('.xp.full');
@@ -188,6 +198,15 @@
   });
 
   function debounce(fn, ms) { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; }
+  function searchInput(value, update, aria, placeholder = '') {
+    return h('input', { type: 'search', value: value || '', placeholder, 'aria-label': aria, 'data-focus-key': aria,
+      oninput: (e) => { update(e.target.value); ++S.renderTok; rerender(); } });
+  }
+  function updateNavArrows() {
+    const items = $('#navItems');
+    $('#navPrev').disabled = items.scrollLeft <= 1;
+    $('#navNext').disabled = items.scrollLeft + items.clientWidth >= items.scrollWidth - 1;
+  }
 
   // ---------- state / navigation ----------
   async function loadState() {
@@ -205,12 +224,14 @@
     sel.value = S.caseId || '';
   }
   async function setCase(id) {
+    assistant.interrupt();
     S.caseId = id || null; S.sel = null; S.focusFinding = null; S.thr.snapshotId = null; S.lk.snapshotId = null; S.flame.snapshotId = null;
     closeDrawer();
     if (id) await api('POST', '/api/instance', { instanceId: S.iid, caseId: id }).catch(() => {});
+    await assistant.refresh();
     render();
   }
-  function go(view) { S.view = view; S.sel = null; S.xpKey = null; closeDrawer(); render(); $('#main').focus(); }
+  function go(view) { assistant.interrupt(); S.view = view; S.sel = null; S.xpKey = null; closeDrawer(); render(); $('#main').focus(); }
 
   function applyFocus(f, fromUser) {
     S.view = f.view || 'overview';
@@ -218,17 +239,47 @@
     const filt = typeof f.filter === 'string' ? f.filter : '';
     const kv = /^(\w+):(.*)$/.exec(filt);
     if (S.view === 'threads') { S.thr.snapshotId = f.snapshotId || null; S.thr.filter = kv ? { [kv[1]]: kv[2] } : filt ? { q: filt } : {}; S.thr.page = 1; S.thr.group = false; }
-    if (S.view === 'locks') S.lk.snapshotId = f.snapshotId || null;
+    if (S.view === 'locks') { S.lk.snapshotId = f.snapshotId || null; S.lk.filter = kv ? { [kv[1]]: kv[2] } : filt ? { q: filt } : {}; S.lk.page = 1; }
+    if (S.view === 'matrix') S.mx.filter = kv ? { [kv[1]]: kv[2] } : filt ? { q: filt } : {};
     if (S.view === 'memory') { S.mem.filter = filt ? { q: filt } : {}; S.mem.page = 1; }
     if (S.view === 'flame') S.flame.snapshotId = f.snapshotId || null;
     S.sel = f.selection || null;
     closeDrawer();
-    render().then(() => {
-      if (S.view === 'threads' && S.sel) openThread(S.sel);
+    return render().then(async () => {
+      if (S.view === 'threads' && S.sel) await openThread(S.sel);
       const el = S.sel && document.querySelector(`[data-key="${CSS.escape(S.sel)}"]`);
       if (el) el.scrollIntoView({ block: 'center' });
       if (!fromUser) say('O agente abriu uma evidência no canvas.');
     });
+  }
+  async function navigateGuide(step, isCurrent) {
+    S.xpKey = null;
+    if (step.view === 'locks') { S.lk.page = 1; S.lk.limit = 0; S.lk.hidden = []; }
+    if (step.view === 'matrix') { S.mx.filter = {}; S.mx.hidden = []; S.mx.limit = 0; }
+    if (step.view === 'findings') S.fd.status = '';
+    await applyFocus({ view: step.view, filter: step.target === 'lock' ? `addr:${step.ref}` : step.filter, snapshotId: step.snapshotId }, true);
+    if (!isCurrent()) return;
+    if (step.target === 'thread' || step.target === 'frame') await openThread(step.ref, true);
+    if (!isCurrent()) return;
+    if (step.target === 'finding') await showFinding(step.ref);
+    const el = resolveGuideTarget(step);
+    if (step.expand && el) {
+      const xp = el.closest('.xp');
+      if (!xp) throw new Error('Este alvo não tem painel expansível.');
+      toggleXp(xp, true);
+    }
+  }
+  function resolveGuideTarget(step) {
+    const key = CSS.escape(step.ref || '');
+    if (step.target === 'view') return $('#main');
+    if (step.target === 'panel') return $(`main .xp[data-xp-t="${key}"]`);
+    if (step.target === 'control') return $(`main [aria-label="${key}"]`) || $(`#drawer [aria-label="${key}"]`);
+    if (step.target === 'thread') return $('#drawer').hidden ? null : $('#drawer h2');
+    if (step.target === 'frame') return $('#drawer').hidden ? null : $('#drawer .frames')?.children[step.frameIndex];
+    if (step.target === 'lock') return $(`.node-m[data-key="${key}"]`) || $(`main tr[data-key="${key}"]`);
+    if (step.target === 'finding') return $(`main [data-key="${key}"]`);
+    if (step.target === 'matrix' && step.ref) return $(`.matrix [data-thread-id="${key}"]`);
+    return $(`main [data-guide="${CSS.escape(step.target)}"]`);
   }
 
   function focusBox() {
@@ -253,8 +304,24 @@
       nodes = [h('div', { class: 'errbox' }, h('b', { text: 'Não foi possível carregar esta vista. ' }), e.message, e.status === 401 ? ' Recarregue a página do canvas.' : '')];
     }
     if (tok !== S.renderTok) return;
+    const active = document.activeElement;
+    const focus = main.contains(active) && active.dataset.focusKey
+      ? { key: active.dataset.focusKey, start: active.selectionStart, end: active.selectionEnd, direction: active.selectionDirection } : null;
+    const scroll = [...main.querySelectorAll('.xp-body')].map((el) => ({ key: el.parentElement.dataset.xpKey, top: el.scrollTop, left: el.scrollLeft }));
     main.replaceChildren(...[nodes].flat(Infinity).filter((n) => n != null && n !== false));
     enhance(main);
+    graphObserver.disconnect();
+    for (const box of main.querySelectorAll('.graphbox')) if (graphLayouts.has(box)) { graphLayouts.get(box)(); graphObserver.observe(box); }
+    for (const pos of scroll) {
+      const el = main.querySelector(`.xp[data-xp-key="${CSS.escape(pos.key)}"] > .xp-body`);
+      if (el) { el.scrollTop = pos.top; el.scrollLeft = pos.left; }
+    }
+    if (focus) {
+      const el = main.querySelector(`[data-focus-key="${CSS.escape(focus.key)}"]`);
+      if (el) { el.focus({ preventScroll: true }); el.setSelectionRange(focus.start, focus.end, focus.direction); }
+    }
+    updateNavArrows();
+    assistant.afterRender();
     renderBanner();
   }
   const rerender = debounce(() => render(), 350);
@@ -369,7 +436,7 @@
     }) : h('p', { class: 'empty', text: 'Nenhum artefato ainda.' });
     return [
       h('h2', null, '1 · Artefatos', helpBtn('step.artifacts')),
-      h('p', { class: 'lead', text: 'Anexe os arquivos do problema. Formatos de texto passam pela triagem na hora; heap dumps precisam de "Aprofundar", que roda o Eclipse MAT e pode levar minutos.' }),
+      h('p', { class: 'lead', text: 'Anexe os arquivos do problema. Formatos de texto passam pela triagem na hora; heap dumps precisam de "Aprofundar", usando o motor configurado, e podem levar minutos.' }),
       drop,
       h('div', { class: 'toolbar' }, field('Ou informe o caminho (dentro de uma pasta permitida)', 'art.path', pathIn), h('button', { type: 'button', onclick: addPath, text: 'Anexar por caminho' }),
         h('button', { type: 'button', class: 'link', onclick: () => go('settings'), text: `Pastas permitidas: ${S.settings && S.settings.allowedRoots.length ? S.settings.allowedRoots.length : 'nenhuma'}` })),
@@ -421,7 +488,7 @@
         { k: 'have', label: 'Disponível', help: 'pf.have', num: true, render: (c) => (c.have == null ? 'não medido' : fmtB(c.have)) },
         { k: 'ok', label: 'Resultado', help: 'pf.ok', render: (c) => (c.ok ? (c.advisory ? `ok — ${c.advisory}` : 'ok') : 'insuficiente') },
       ] }) : null,
-      pf ? h('p', null, lab(`Xmx do MAT: ${pf.xmx} (sugerido ${fmtB(pf.suggestedXmxBytes)})`, 'pf.xmx')) : null));
+      pf && pf.xmx ? h('p', null, lab(`Xmx do MAT: ${pf.xmx} (sugerido ${fmtB(pf.suggestedXmxBytes)})`, 'pf.xmx')) : null));
     box.scrollIntoView({ block: 'nearest' });
   }
   async function upload(files) {
@@ -498,7 +565,7 @@
     const res = await api('POST', C('query'), { kind: T.group ? 'stacks' : 'threads', snapshotId: T.snapshotId || undefined, filter: { ...f, hideInternal: !f.showInternal }, sort: T.sort, order: T.order, page: T.page, pageSize: 100 });
     T.snapshotId = res.snapshotId;
     const upd = (patch) => { Object.assign(f, patch); T.page = 1; render(); };
-    const q = h('input', { type: 'search', value: f.q || '', placeholder: 'nome, pool ou trecho de stack', 'aria-label': 'Buscar', oninput: debounce((e) => upd({ q: e.target.value || undefined }), 400) });
+    const q = searchInput(f.q, (v) => { f.q = v || undefined; T.page = 1; }, 'Buscar', 'nome, pool ou trecho de stack');
     const bar = h('div', { class: 'toolbar' },
       field('Amostra', 'thr.sample', sampleSelect(smp, T.snapshotId, (v) => { T.snapshotId = v; T.page = 1; render(); })),
       field('Buscar (inclui frames)', 'thr.search', q),
@@ -540,13 +607,18 @@
   }
 
   // ---------- drawer: detalhe da thread ----------
-  function closeDrawer() { const d = $('#drawer'); d.hidden = true; d.replaceChildren(); }
-  async function openThread(id) {
+  let drawerRequest = 0;
+  function closeDrawer() { ++drawerRequest; const d = $('#drawer'); d.hidden = true; d.replaceChildren(); assistant.afterRender(); }
+  async function openThread(id, guided = false) {
+    if (!guided) assistant.interrupt();
+    S.sel = id;
+    const request = ++drawerRequest;
     const d = $('#drawer');
     d.hidden = false;
     d.replaceChildren(h('p', { text: 'Carregando…' }));
     let t;
-    try { t = await api('GET', C(`thread?id=${encodeURIComponent(id)}`)); } catch (e) { d.replaceChildren(h('div', { class: 'errbox', text: e.message })); return; }
+    try { t = await api('GET', C(`thread?id=${encodeURIComponent(id)}`)); } catch (e) { if (request === drawerRequest) d.replaceChildren(h('button', { type: 'button', onclick: closeDrawer, text: 'Fechar' }), h('div', { class: 'errbox', text: e.message })); return; }
+    if (request !== drawerRequest) return;
     const frameList = h('ol', { class: 'frames mono', 'aria-label': 'Frames' }, t.frames.map((f) => h('li', { class: f.native ? null : (/^(java|javax|jdk|sun|com\.sun|jakarta|org\.jboss|org\.apache|org\.springframework|io\.netty|com\.ibm)\./.test(f.cls || '') ? null : 'app') },
       f.text, f.locked.map((l) => h('span', { class: 'lockinfo', text: `↳ detém o monitor ${l.cls || '?'} <${l.addr}>` })))));
     const revealBtn = h('button', { type: 'button', onclick: async () => {
@@ -592,23 +664,35 @@
     const L = S.lk;
     const [g, res] = await Promise.all([api('GET', C(`lockgraph?snapshotId=${encodeURIComponent(L.snapshotId || '')}`)), api('POST', C('query'), { kind: 'locks', snapshotId: L.snapshotId || undefined, filter: L.filter, page: L.page, pageSize: 100 })]);
     L.snapshotId = res.snapshotId;
+    const setFilter = (key, value) => { L.filter[key] = value || undefined; L.page = 1; };
+    const columnSearch = (key, title) => {
+      const el = searchInput(L.filter[key], (v) => setFilter(key, v), `Filtrar ${title}`);
+      el.className = 'column-filter';
+      return el;
+    };
+    const columnSelect = (key, title, opts) => {
+      const el = select([['', 'todos'], ...opts], L.filter[key], (v) => { setFilter(key, v); render(); }, `Filtrar ${title}`);
+      el.className = 'column-filter';
+      return el;
+    };
     const cyc = res.cycles.length ? h('div', { class: 'errbox' }, h('b', null, 'Ciclos de espera', helpBtn('lk.cycles')), h('ul', null, res.cycles.map((c) => h('li', null, h('span', { class: 'badge', text: c.declared ? 'deadlock declarado pela JVM' : 'ciclo inferido' }), ' ', c.threads.map((t) => t.name).join(' → '), ' → (volta ao início)')))) : h('p', { class: 'muted' }, 'Nenhum ciclo de espera nesta amostra.', helpBtn('lk.cycles'));
     return [focusBox(), h('h2', null, '4 · Locks', helpBtn('step.locks')),
       h('p', { class: 'lead', text: 'Quem detém cada lock e quem espera por ele. No grafo, threads ficam à esquerda e locks à direita; clique numa thread para ver o código envolvido.' }),
       h('div', { class: 'toolbar' }, field('Amostra', 'thr.sample', sampleSelect(smp, L.snapshotId, (v) => { L.snapshotId = v; L.page = 1; render(); })),
-        field('Situação', 'lk.status', select([['', 'com disputa ou detentora'], ['disputado', 'disputado'], ['sem detentora visível', 'sem detentora visível'], ['em wait()', 'em wait()']], L.filter.status, (v) => { L.filter.status = v || undefined; render(); }, 'Situação'))),
+        h('label', { class: 'inline' }, h('input', { type: 'checkbox', checked: !!L.filter.includeFree, onchange: (e) => { L.filter.includeFree = e.target.checked; L.page = 1; render(); } }), 'incluir livres na tabela')),
       cyc, lockGraph(g),
       h('h3', null, 'Tabela de locks', helpBtn('lk.table')),
-      res.rows.length ? table({ caption: 'Locks', rows: res.rows, rowKey: (m) => m.addr, selected: S.sel, cols: [
-        { k: 'cls', label: 'Classe do lock', help: 'lk.cls', mono: true },
-        { k: 'addr', label: 'Endereço', help: 'lk.addr', mono: true },
-        { k: 'kind', label: 'Tipo', help: 'lk.kind', render: (m) => (m.kind === 'monitor' ? 'monitor (synchronized)' : 'sincronizador j.u.c') },
-        { k: 'status', label: 'Situação', help: 'lk.status' },
-        { k: 'holders', label: 'Detentora', help: 'lk.holders', render: (m) => threadLinks(m.holders) },
-        { k: 'waiters', label: 'Tentando adquirir', help: 'lk.waiters', render: (m) => threadLinks(m.waiters) },
-        { k: 'parked', label: 'Estacionadas', help: 'lk.parked', render: (m) => threadLinks(m.parked) },
-        { k: 'inWait', label: 'Em wait()', help: 'lk.inWait', render: (m) => threadLinks(m.inWait) },
-      ] }) : h('p', { class: 'empty', text: 'Nenhum lock disputado ou detido nesta amostra.' }),
+      table({ caption: 'Locks', rows: res.rows, rowKey: (m) => m.addr, selected: S.sel, cols: [
+        { k: 'cls', label: 'Classe do lock', help: 'lk.cls', mono: true, filter: columnSearch('cls', 'classe do lock') },
+        { k: 'addr', label: 'Endereço', help: 'lk.addr', mono: true, filter: columnSearch('addr', 'endereço do lock') },
+        { k: 'kind', label: 'Tipo', help: 'lk.kind', filter: columnSelect('kind', 'tipo do lock', [['monitor', 'monitor'], ['synchronizer', 'sincronizador j.u.c']]), render: (m) => (m.kind === 'monitor' ? 'monitor (synchronized)' : 'sincronizador j.u.c') },
+        { k: 'status', label: 'Situação', help: 'lk.status', filter: columnSelect('status', 'situação do lock', ['disputado', 'informação insuficiente', 'em wait()', 'detido', 'estacionadas sem detentora conhecida', 'livre'].map((v) => [v, v])) },
+        { k: 'holders', label: 'Detentora', help: 'lk.holders', filter: columnSearch('holders', 'detentora'), render: (m) => threadLinks(m.holders) },
+        { k: 'waiters', label: 'Tentando adquirir', help: 'lk.waiters', filter: columnSearch('waiters', 'tentando adquirir'), render: (m) => threadLinks(m.waiters) },
+        { k: 'parked', label: 'Estacionadas', help: 'lk.parked', filter: columnSearch('parked', 'estacionadas'), render: (m) => threadLinks(m.parked) },
+        { k: 'inWait', label: 'Em wait()', help: 'lk.inWait', filter: columnSearch('inWait', 'em wait()'), render: (m) => threadLinks(m.inWait) },
+      ] }),
+      !res.total ? h('p', { class: 'muted', text: 'Nenhum lock corresponde aos filtros da tabela.' }) : null,
       pager(res, (p) => { L.page = p; render(); }),
       h('p', null, h('button', { type: 'button', class: 'primary', onclick: () => go('memory'), text: 'Próximo: Memória →' }))];
   }
@@ -619,35 +703,71 @@
   }
   function lockGraph(g) {
     if (!g || !g.monitors.length) return h('p', { class: 'muted', text: 'Nada para desenhar: nenhum lock com disputa ou detentora.' });
-    const threads = g.threads.slice(0, 80);
-    const mons = g.monitors.slice(0, 60);
-    const rowH = 26; const W = 860; const tx = 10; const tw = 300; const mx = 520; const mw = 330;
-    const H = Math.max(threads.length, mons.length) * rowH + 20;
+    const L = S.lk;
+    const edges = g.edges.filter((e) => !L.hidden.includes(e.type));
+    const tids = new Set(edges.map((e) => e.from)); const mids = new Set(edges.map((e) => e.to));
+    const cycleIds = new Set(g.threads.filter((t) => t.inCycle).map((t) => t.id));
+    const cycleLocks = new Set(g.edges.filter((e) => cycleIds.has(e.from)).map((e) => e.to));
+    const candidates = g.monitors.filter((m) => mids.has(m.addr)).sort((a, b) => Number(cycleLocks.has(b.addr)) - Number(cycleLocks.has(a.addr)) || b.contended - a.contended);
+    const mons = candidates.slice(0, L.limit || undefined);
+    const monIds = new Set(mons.map((m) => m.addr));
+    const connected = new Set(edges.filter((e) => monIds.has(e.to)).map((e) => e.from));
+    const candidatesT = g.threads.filter((t) => tids.has(t.id) && connected.has(t.id)).sort((a, b) => Number(b.inCycle) - Number(a.inCycle));
+    const threads = candidatesT.slice(0, L.limit || undefined);
+    const rowH = 30; let W = 900; const tx = 24; const tw = 300; let mx = 546; const mw = 330;
+    const H = Math.max(1, threads.length, mons.length) * rowH + 32;
     const ty = new Map(threads.map((t, i) => [t.id, 14 + i * rowH]));
     const my = new Map(mons.map((m, i) => [m.addr, 14 + i * rowH]));
-    const svg = s('svg', { viewBox: `0 0 ${W} ${H}`, width: '100%', role: 'img', 'aria-label': `Grafo de locks: ${threads.length} threads e ${mons.length} locks` });
+    const svg = s('svg', { viewBox: `0 0 ${W} ${H}`, width: W * L.zoom, height: H * L.zoom, role: 'img', 'aria-label': `Grafo de locks: ${threads.length} threads e ${mons.length} locks` });
     svg.append(s('defs', {}, ...Object.entries(LINK_COLOR).map(([k, c]) => s('marker', { id: `ar-${k}`, viewBox: '0 0 10 10', refX: '9', refY: '5', markerWidth: '7', markerHeight: '7', orient: 'auto-start-reverse' }, s('path', { d: 'M0,0 L10,5 L0,10 z', style: `fill:${c}` })))));
-    for (const e of g.edges) {
+    let shownEdges = 0; const paths = [];
+    for (const e of edges) {
       if (!ty.has(e.from) || !my.has(e.to)) continue;
+      shownEdges++;
       const y1 = ty.get(e.from) + 9; const y2 = my.get(e.to) + 9;
       const holds = e.type.startsWith('possui');
-      svg.append(s('path', { class: 'edge', d: `M${tx + tw},${y1} C${tx + tw + 100},${y1} ${mx - 100},${y2} ${mx},${y2}`, style: `stroke:${LINK_COLOR[e.type] || 'var(--muted)'}${e.type === 'possui_sincronizador' ? ';stroke-dasharray:5 3' : ''}`, 'marker-end': holds ? null : `url(#ar-${e.type})`, 'marker-start': holds ? `url(#ar-${e.type})` : null }, s('title', { text: `${e.label} (${e.state})` })));
+      const path = s('path', { class: 'edge', style: `stroke:${LINK_COLOR[e.type] || 'var(--muted)'}${e.type === 'possui_sincronizador' ? ';stroke-dasharray:5 3' : ''}`, 'marker-end': holds ? null : `url(#ar-${e.type})`, 'marker-start': holds ? `url(#ar-${e.type})` : null }, s('title', { text: `${e.label} (${e.state})` }));
+      paths.push({ path, y1, y2 }); svg.append(path);
     }
     for (const t of threads) {
       const gEl = s('g', { class: `node-t${t.inCycle ? ' cycle' : ''}`, tabindex: '0', role: 'button', 'aria-label': `Thread ${t.name}, ${t.state}${t.inCycle ? ', em ciclo de espera' : ''}`, transform: `translate(${tx},${ty.get(t.id)})` },
         s('rect', { width: tw, height: 20, rx: 4 }), s('circle', { cx: 10, cy: 10, r: 5, style: `fill:${STATE_COLOR[t.state] || 'var(--st-other)'}` }), s('text', { x: 20, y: 14, text: t.name.length > 44 ? t.name.slice(0, 43) + '…' : t.name }), s('title', { text: `${t.name} — ${t.state}` }));
+      gEl.dataset.threadId = t.id;
       gEl.addEventListener('click', () => openThread(t.id));
       gEl.addEventListener('keydown', (ev) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); openThread(t.id); } });
       svg.append(gEl);
     }
+    const lockNodes = [];
     for (const m of mons) {
       const lbl = `${(m.cls || '?').split('.').pop()} <${m.addr}>`;
-      svg.append(s('g', { class: `node-m${S.sel === m.addr ? ' cycle' : ''}`, transform: `translate(${mx},${my.get(m.addr)})`, 'data-key': m.addr },
-        s('rect', { width: mw, height: 20, rx: 10 }), s('text', { x: 10, y: 14, text: lbl.length > 50 ? lbl.slice(0, 49) + '…' : lbl }), s('title', { text: `${m.cls} <${m.addr}> — ${m.status}` })));
+      const node = s('g', { class: `node-m${S.sel === m.addr ? ' cycle' : ''}`, 'data-key': m.addr },
+        s('rect', { width: mw, height: 20, rx: 10 }), s('text', { x: 10, y: 14, text: lbl.length > 50 ? lbl.slice(0, 49) + '…' : lbl }), s('title', { text: `${m.cls} <${m.addr}> — ${m.status}` }));
+      lockNodes.push({ node, y: my.get(m.addr) }); svg.append(node);
     }
-    const legend = h('div', { class: 'legend' }, Object.entries(LINK_COLOR).map(([k, c]) => h('span', null, h('i', { style: `background:${c}` }), { tenta_adquirir: 'tenta adquirir', estacionada_em: 'estacionada em', liberou_em_wait: 'liberou em wait()', possui_monitor: 'detém o monitor', possui_sincronizador: 'detém o sincronizador (tracejado)' }[k])), h('span', null, 'Borda vermelha: thread em ciclo de espera'), helpBtn('lk.graph'));
-    const more = g.threads.length > threads.length || g.monitors.length > mons.length ? h('p', { class: 'muted', text: `Grafo limitado a ${threads.length} threads e ${mons.length} locks; a tabela abaixo tem todos.` }) : null;
-    return h('figure', { class: 'fig' }, legend, h('div', { class: 'xp-src graphbox', 'data-xp-title': 'Grafo de locks' }, svg), more);
+    const box = h('div', { class: 'graphbox' }, svg);
+    const layout = () => {
+      W = Math.max(900, (box.clientWidth - 40) / L.zoom);
+      mx = W - mw - 24;
+      svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+      svg.setAttribute('width', W * L.zoom); svg.setAttribute('height', H * L.zoom);
+      for (const { node, y } of lockNodes) node.setAttribute('transform', `translate(${mx},${y})`);
+      for (const { path, y1, y2 } of paths) path.setAttribute('d', `M${tx + tw},${y1} C${tx + tw + (mx - tx - tw) / 2},${y1} ${mx - (mx - tx - tw) / 2},${y2} ${mx},${y2}`);
+    };
+    graphLayouts.set(box, layout);
+    const legend = h('div', { class: 'legend' }, Object.entries(LINK_COLOR).map(([k, c]) => h('button', { type: 'button', 'aria-pressed': String(!L.hidden.includes(k)), onclick: () => { L.hidden = L.hidden.includes(k) ? L.hidden.filter((v) => v !== k) : [...L.hidden, k]; render(); } }, h('i', { style: `background:${c}` }), { tenta_adquirir: 'tenta adquirir', estacionada_em: 'estacionada em', liberou_em_wait: 'liberou em wait()', possui_monitor: 'detém o monitor', possui_sincronizador: 'detém o sincronizador (tracejado)' }[k])), h('span', null, 'Borda vermelha: thread em ciclo de espera'), helpBtn('lk.graph'));
+    const info = h('p', { class: 'muted', role: 'status', text: `Exibindo ${threads.length}/${g.threads.length} threads, ${mons.length}/${g.monitors.length} locks e ${shownEdges}/${g.edges.length} conexões. ${g.edges.length - edges.length} conexões ocultas pela legenda; ${edges.length - shownEdges} fora do limite. Ciclos e locks disputados têm prioridade. Filtros da tabela não alteram o grafo.` });
+    const controls = h('div', { class: 'graph-controls' }, h('div', { class: 'toolbar' },
+      field('Limite por tipo de nó', 'lk.graph', select([[80, '80'], [200, '200'], [500, '500'], [0, 'todos (pode ficar lento)']], L.limit, (v) => { L.limit = Number(v); render(); }, 'Limite de nós')),
+      ...zoomControls(L, layout)),
+      legend, info);
+    return h('div', { class: 'xp-src lock-layout', 'data-xp-title': 'Grafo de locks', 'data-guide': 'lock-graph' }, controls, box);
+  }
+  function zoomControls(state, update) {
+    const label = h('output', { 'aria-label': 'Zoom', text: `${Math.round(state.zoom * 100)}%` });
+    const change = (v) => { state.zoom = Math.max(0.3, Math.min(2, Math.round(v * 10) / 10)); label.textContent = `${Math.round(state.zoom * 100)}%`; update(); };
+    return [h('button', { type: 'button', 'aria-label': 'Diminuir zoom', onclick: () => change(state.zoom - 0.1), text: '−' }), label,
+      h('button', { type: 'button', 'aria-label': 'Aumentar zoom', onclick: () => change(state.zoom + 0.1), text: '+' }),
+      h('button', { type: 'button', onclick: () => change(state === S.lk ? 0.8 : 1), text: 'Restaurar zoom' })];
   }
 
   // ---------- 5. Memória ----------
@@ -656,14 +776,14 @@
     const [cls, heap] = await Promise.all([api('POST', C('query'), { kind: 'classes', filter: M.filter, sort: M.sort, order: M.order, page: M.page, pageSize: 50 }), api('GET', C('heap'))]);
     const out = [focusBox(), h('h2', null, '5 · Memória', helpBtn('step.memory')),
       h('p', { class: 'lead', text: 'Quais classes ocupam mais memória, o que cresce entre amostras e — com heap dump analisado pelo MAT — quais objetos retêm memória e a partir de qual thread e frame eles são alcançados.' })];
-    if (!cls.rows.length && !cls.total) out.push(h('p', { class: 'empty', text: cls.note || 'Sem dados de memória: anexe histogramas ou um heap dump.' }));
+    if (!cls.rows.length && !cls.total && !M.filter.q && !M.filter.package) out.push(h('p', { class: 'empty', text: cls.note || 'Sem dados de memória: anexe histogramas ou um heap dump.' }));
     else {
       const upd = (p) => { Object.assign(M.filter, p); M.page = 1; render(); };
       const max = Math.max(1, ...cls.rows.map((r) => r.bytes || 0));
       out.push(h('h3', null, 'Classes', helpBtn('mem.classes')), h('p', { class: 'muted', text: `Fonte: ${cls.source}. Total raso: ${fmtB(cls.totalBytes)}.${cls.compare ? ` Comparação entre ${cls.compare.samples.length} histogramas: variação total ${fmtB(cls.compare.deltaTotalBytes)}.` : ''}` }),
         h('div', { class: 'toolbar' },
-          field('Classe contém', 'mem.q', h('input', { type: 'search', value: M.filter.q || '', 'aria-label': 'Filtrar classe', oninput: debounce((e) => upd({ q: e.target.value || undefined }), 400) })),
-          field('Pacote começa com', 'mem.package', h('input', { type: 'text', value: M.filter.package || '', placeholder: 'com.empresa.', 'aria-label': 'Pacote', oninput: debounce((e) => upd({ package: e.target.value || undefined }), 500) })),
+          field('Classe contém', 'mem.q', searchInput(M.filter.q, (v) => { M.filter.q = v || undefined; M.page = 1; }, 'Filtrar classe')),
+          field('Pacote começa com', 'mem.package', searchInput(M.filter.package, (v) => { M.filter.package = v || undefined; M.page = 1; }, 'Pacote', 'com.empresa.')),
           cls.compare ? h('label', { class: 'inline' }, h('input', { type: 'checkbox', checked: !!M.filter.growing, onchange: (e) => upd({ growing: e.target.checked || undefined }) }), 'só as que crescem em todas as amostras', helpBtn('mem.growing')) : null),
         table({ caption: 'Classes', rows: cls.rows, rowKey: (r) => r.cls, selected: S.sel, sort: M.sort, order: M.order,
           onSort: (k) => { M.order = M.sort === k && M.order === 'desc' ? 'asc' : 'desc'; M.sort = k; render(); },
@@ -769,14 +889,29 @@
   // ---------- Matriz ----------
   async function vMatrix() {
     const mx = await api('GET', C('matrix'));
+    const M = S.mx; const f = M.filter;
     const head = [h('h2', null, 'Matriz thread × amostra', helpBtn('step.matrix')), h('p', { class: 'lead', text: 'Cada linha é uma thread, cada coluna uma amostra no tempo. A cor é o estado; o texto ao passar o mouse mostra o topo da stack. Linhas com a mesma cor e o mesmo topo em todas as colunas indicam stack repetida.' })];
     if (!mx.columns.length) return [...head, h('p', { class: 'empty', text: 'Precisa de ao menos uma amostra de threads.' })];
-    const legend = h('div', { class: 'legend' }, Object.entries(STATE_COLOR).map(([k, c]) => h('span', null, h('i', { style: `background:${c};height:10px` }), k)), h('span', { text: 'vazio: ausente na amostra' }));
+    const states = [...new Set(mx.rows.flatMap((r) => r.cells.filter(Boolean).map((c) => c.state)))].sort();
+    const filtered = mx.rows.filter((r) => (!f.q || `${r.name} ${r.pool || ''} ${r.cells.filter(Boolean).map((c) => c.top || '').join(' ')}`.toLowerCase().includes(f.q.toLowerCase()))
+      && (!f.pool || (r.pool || '').toLowerCase().includes(f.pool.toLowerCase()))
+      && (!f.same || (f.same === 'same' ? r.sameStack : !r.sameStack))
+      && r.cells.some((c) => c && !M.hidden.includes(c.state)));
+    const rows = filtered.slice(0, M.limit || undefined);
+    const legend = h('div', { class: 'legend' }, states.map((k) => h('button', { type: 'button', 'aria-pressed': String(!M.hidden.includes(k)), onclick: () => { M.hidden = M.hidden.includes(k) ? M.hidden.filter((v) => v !== k) : [...M.hidden, k]; render(); } }, h('i', { style: `background:${STATE_COLOR[k] || 'var(--st-other)'};height:10px` }), k)), h('span', { text: 'vazio: ausente na amostra; células esmaecidas: estado desativado' }));
     const tbl = h('table', { class: 'matrix' }, h('thead', null, h('tr', null, h('th', { scope: 'col' }, 'Thread', helpBtn('mx.thread')), mx.columns.map((x) => h('th', { scope: 'col', title: x.label }, x.time || x.label, helpBtn('mx.sample'))), h('th', { scope: 'col' }, 'Mesma stack', helpBtn('mx.same')))),
-      h('tbody', null, mx.rows.map((r) => h('tr', { class: S.sel === r.key ? 'sel' : null, 'data-key': r.key }, h('th', { scope: 'row', class: 'mono', style: 'position:static' }, r.name),
-        r.cells.map((c) => h('td', null, c ? h('button', { type: 'button', class: 'cell', 'aria-label': `${r.name}: ${c.state}; ${c.top || ''}`, title: `${c.state}\n${c.top || ''}${c.cpuMs != null ? `\nCPU ${fmtMs(c.cpuMs)}` : ''}`, style: `background:${STATE_COLOR[c.state] || 'var(--st-other)'}`, onclick: () => openThread(c.threadId) }) : h('span', { class: 'cell', 'aria-label': 'ausente' }))),
+      h('tbody', null, rows.map((r) => h('tr', { class: S.sel === r.key ? 'sel' : null, 'data-key': r.key }, h('th', { scope: 'row', class: 'mono', style: 'position:static' }, r.name),
+        r.cells.map((c) => h('td', null, c ? h('button', { type: 'button', class: 'cell', 'data-thread-id': c.threadId, 'aria-label': `${r.name}: ${c.state}; ${c.top || ''}`, title: `${c.state}\n${c.top || ''}${c.cpuMs != null ? `\nCPU ${fmtMs(c.cpuMs)}` : ''}`, style: `background:${STATE_COLOR[c.state] || 'var(--st-other)'};opacity:${M.hidden.includes(c.state) ? 0.2 : 1}`, onclick: () => openThread(c.threadId) }) : h('span', { class: 'cell', 'aria-label': 'ausente' }))),
         h('td', { text: r.sameStack ? 'sim' : '' })))));
-    return [focusBox(), ...head, legend, mx.truncated ? h('p', { class: 'muted', text: `Mostrando ${mx.rows.length} de ${mx.total} threads (ociosas por último).` }) : null, h('div', { class: 'xp-src', 'data-xp-title': 'Matriz thread × amostra' }, tbl)];
+    tbl.style.zoom = M.zoom;
+    const controls = h('div', { class: 'matrix-controls' }, h('div', { class: 'toolbar' },
+      field('Buscar thread ou frame', 'thr.search', searchInput(f.q, (v) => { f.q = v; }, 'Buscar na matriz')),
+      field('Pool contém', 'th.pool', searchInput(f.pool, (v) => { f.pool = v; }, 'Filtrar pool na matriz')),
+      field('Mesma stack', 'mx.same', select([['', 'todas'], ['same', 'sim'], ['different', 'não']], f.same, (v) => { f.same = v; render(); }, 'Filtrar mesma stack')),
+      field('Limite de threads', 'step.matrix', select([[100, '100'], [400, '400'], [1000, '1000'], [0, 'todas (pode ficar lento)']], M.limit, (v) => { M.limit = Number(v); render(); }, 'Limite de threads na matriz')),
+      ...zoomControls(M, () => { tbl.style.zoom = M.zoom; })), legend,
+      h('p', { class: 'muted', role: 'status', text: `Exibindo ${rows.length} de ${filtered.length} threads após os filtros (${mx.total} no caso). ${filtered.length - rows.length} fora do limite. Threads internas e ociosas por último.` }));
+    return [focusBox(), ...head, h('div', { class: 'xp-src', 'data-xp-title': 'Matriz thread × amostra', 'data-guide': 'matrix' }, controls, tbl)];
   }
 
   // ---------- Flame graph ----------
@@ -790,11 +925,13 @@
     const bar = h('div', { class: 'toolbar' }, field('Amostra', 'thr.sample', sampleSelect(smp, F.snapshotId, (v) => { F.snapshotId = v; F.zoom = null; render(); })),
       field('Direção', 'fl.mode', select([['top-down', 'top-down (chamadores → chamados)'], ['bottom-up', 'bottom-up (frame em execução primeiro)']], F.mode, (v) => { F.mode = v; F.zoom = null; render(); }, 'Direção')),
       h('label', { class: 'inline' }, h('input', { type: 'checkbox', checked: F.includeIdle, onchange: (e) => { F.includeIdle = e.target.checked; F.zoom = null; render(); } }), 'incluir ociosas', helpBtn('thr.hideIdle')),
-      F.zoom ? h('button', { type: 'button', onclick: () => { F.zoom = null; render(); }, text: 'Desfazer zoom' }) : null);
+      field('Largura do gráfico', 'step.flame', select([[1000, '1000 px'], [1600, '1600 px'], [2400, '2400 px'], [4000, '4000 px']], F.width, (v) => { F.width = Number(v); render(); }, 'Largura do flame graph')),
+      h('button', { type: 'button', disabled: !F.zoom, onclick: () => { F.zoom = F.zoom.length > 1 ? F.zoom.slice(0, -1) : null; render(); }, text: '← Pilha pai' }),
+      h('button', { type: 'button', disabled: !F.zoom, onclick: () => { F.zoom = null; render(); }, text: 'Resetar gráfico' }));
     let root = fl.tree;
     if (!root.value) return [...head, bar, h('p', { class: 'empty', text: 'Nenhuma thread com frames nesta amostra (ociosas ocultas: marque "incluir ociosas").' })];
     if (F.zoom) { let n = root; for (const name of F.zoom) { n = n.children.find((c) => c.name === name); if (!n) break; } if (n) root = n; else F.zoom = null; }
-    const W = 1000; const rowH = 18; let maxD = 0;
+    const W = F.width; const rowH = 18; let maxD = 0;
     const rects = [];
     const walk = (n, x, w, d, pathArr) => {
       if (w < 1.5) return;
@@ -804,7 +941,7 @@
       for (const c of n.children) { const cw = (c.value / n.value) * w; walk(c, cx, cw, d + 1, [...pathArr, c.name]); cx += cw; }
     };
     walk(root, 0, W, 0, F.zoom || []);
-    const svg = s('svg', { class: 'flame', viewBox: `0 0 ${W} ${(maxD + 1) * rowH}`, width: '100%', role: 'img', 'aria-label': 'Flame graph' });
+    const svg = s('svg', { class: 'flame', viewBox: `0 0 ${W} ${(maxD + 1) * rowH}`, width: W, height: (maxD + 1) * rowH, role: 'img', 'aria-label': 'Flame graph' });
     for (const r of rects) {
       const hue = /^(java|jdk|sun|javax)\./.test(r.n.name) ? 30 : /^(org|io|com\.ibm)\./.test(r.n.name) ? 200 : 8;
       const g = s('g', { tabindex: '0', role: 'button', 'aria-label': `${r.n.name}: ${r.n.value} threads`, transform: `translate(${r.x},${r.d * rowH})` },
@@ -813,11 +950,13 @@
         s('title', { text: `${r.n.name}\n${r.n.value} thread(s)` }));
       const zoom = () => { if (r.d > 0) { F.zoom = r.path; render(); } };
       g.addEventListener('click', zoom);
-      g.addEventListener('keydown', (e) => { if (e.key === 'Enter') zoom(); });
+      g.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); zoom(); } });
       svg.append(g);
     }
-    return [...head, bar, h('div', { class: 'legend' }, h('span', null, h('i', { style: 'background:hsl(30 70% 60%);height:10px' }), 'JDK'), h('span', null, h('i', { style: 'background:hsl(200 70% 60%);height:10px' }), 'bibliotecas / servidor'), h('span', null, h('i', { style: 'background:hsl(8 70% 60%);height:10px' }), 'demais (em geral, aplicação)'), helpBtn('fl.colors')),
-      h('div', { class: 'xp-src flamebox', 'data-xp-title': 'Flame graph' }, svg)];
+    const crumbs = h('div', { class: 'row', 'aria-label': 'Caminho da pilha' }, h('button', { type: 'button', onclick: () => { F.zoom = null; render(); }, text: 'Todas as threads' }),
+      (F.zoom || []).map((name, i) => h('button', { type: 'button', class: 'link mono', onclick: () => { F.zoom = F.zoom.slice(0, i + 1); render(); }, text: `› ${name}` })));
+    return [...head, h('div', { class: 'xp-src', 'data-xp-title': 'Flame graph', 'data-guide': 'flame' }, bar, crumbs, h('div', { class: 'legend' }, h('span', null, h('i', { style: 'background:hsl(30 70% 60%);height:10px' }), 'JDK'), h('span', null, h('i', { style: 'background:hsl(200 70% 60%);height:10px' }), 'bibliotecas / servidor'), h('span', null, h('i', { style: 'background:hsl(8 70% 60%);height:10px' }), 'demais (em geral, aplicação)'), helpBtn('fl.colors')),
+      h('div', { class: 'flamebox' }, svg))];
   }
 
   // ---------- Heap vs. nativo ----------
@@ -831,7 +970,7 @@
       h('div', { class: 'tt' }, title, helpBtn(help)), h('div', { class: 'v', text: value }), h('div', { class: 'muted small', text: hint || '' }));
     const stTop = n.threads ? Object.entries(n.threads.byState).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([k, c]) => `${c} ${k}`).join(', ') : '';
     const gs = n.gc && n.gc.summary;
-    out.push(h('h3', null, 'Números-chave', helpBtn('nat.tiles')), h('div', { class: 'tiles' },
+    out.push(h('h3', null, 'Números-chave', helpBtn('nat.tiles')), h('div', { class: 'tiles', 'data-guide': 'native-summary' },
       tile('Heap em uso', 'nat.heapUsed', F.heapUsed ? fmtB(F.heapUsed.bytes) : '—', src(F.heapUsed) || 'falta: heap dump, histograma, javacore ou GC log', !F.heapUsed),
       tile('Heap comprometido', 'nat.heapCommitted', F.heapCommitted ? fmtB(F.heapCommitted.bytes) : '—', src(F.heapCommitted) || 'falta: NMT, GC log ou javacore', !F.heapCommitted),
       tile('Limite do heap (-Xmx)', 'nat.heapLimit', F.heapLimit ? fmtB(F.heapLimit.bytes) : '—', src(F.heapLimit) || 'falta: NMT', !F.heapLimit),
@@ -891,7 +1030,7 @@
         { k: 'bytes', label: 'Bytes', help: 'j9.bytes', num: true, render: (r) => fmtB(r.bytes) },
         { k: 'allocations', label: 'Alocações', help: 'j9.allocs', num: true, render: (r) => fmtN(r.allocations) },
       ] }));
-      if (j.cgroup && j.cgroup.length) out.push(h('h3', null, 'Limites do contêiner (cgroup)', helpBtn('j9.cgroup')), h('dl', { class: 'grid2' }, j.cgroup.flatMap((c) => [h('dt', { text: c.key }), h('dd', { class: 'mono', text: c.value })])));
+      if (j.cgroup && j.cgroup.length) out.push(h('h3', null, 'Limites do contêiner (cgroup)', helpBtn('j9.cgroup')), h('dl', { class: 'grid2', 'data-guide': 'container-limits' }, j.cgroup.flatMap((c) => [h('dt', { text: c.key }), h('dd', { class: 'mono', text: cgroupValue(c) })])));
     }
     const S0 = n.sources;
     const has = (x) => (Array.isArray(x) ? (x.length ? x.join(', ') : null) : x);
@@ -915,6 +1054,13 @@
   }
   async function copyText(t) {
     try { await navigator.clipboard.writeText(t); say('Comando copiado.'); } catch { say('Não foi possível copiar; selecione o texto manualmente.'); }
+  }
+  function cgroupValue({ key, value }) {
+    const raw = String(value).trim();
+    if (/^(?:max|-1)$/i.test(raw) && /limit|quota|max/i.test(key)) return `${raw} (sem limite)`;
+    if (!/memory|bytes/i.test(key) || !/^\d+(?:\s*(?:B|bytes))?$/i.test(raw)) return raw;
+    const n = Number(raw.replace(/\s*(?:B|bytes)$/i, ''));
+    return Number.isFinite(n) ? `${raw} (${fmtB(n)})` : raw;
   }
   function heapGauge(F) {
     const used = F.heapUsed && F.heapUsed.bytes; const com = F.heapCommitted && F.heapCommitted.bytes; const lim = F.heapLimit && F.heapLimit.bytes;
@@ -969,6 +1115,7 @@
     const st = S.settings || await api('GET', '/api/settings');
     S.health = (await api('GET', `/api/state?instance=${encodeURIComponent(S.iid)}`)).health;
     const rootIn = h('input', { type: 'text', size: 50, placeholder: 'C:\\dumps ou /var/dumps', 'aria-label': 'Nova pasta permitida' });
+    const jdmpviewIn = h('input', { type: 'text', size: 50, value: st.jdmpviewPath || '', placeholder: 'Caminho absoluto do jdmpview', 'aria-label': 'Caminho do jdmpview local' });
     const save = async (patch) => { try { S.settings = await api('PUT', '/api/settings', patch); say('Configurações salvas.'); render(); } catch (e) { alertBox(e.message); } };
     const hl = S.health;
     const out = [h('h2', null, 'Configurações', helpBtn('step.settings')),
@@ -979,13 +1126,15 @@
       h('h3', null, 'Privacidade', helpBtn('set.masking')),
       h('label', { class: 'inline' }, h('input', { type: 'checkbox', checked: st.masking, disabled: true }), 'Mascarar CPF, CNPJ, e-mail, tokens e números longos (sempre ligado para o agente)'),
       h('h3', null, 'Motor de heap', helpBtn('set.engine')),
+      h('p', { text: 'Opcional: use um jdmpview confiável instalado localmente para PHD. Ele roda fora do contêiner, sem isolamento de rede ou limite de recursos do Docker. HPROF continua usando Docker.' }),
+      h('div', { class: 'toolbar' }, jdmpviewIn, h('button', { type: 'button', onclick: () => save({ jdmpviewPath: jdmpviewIn.value.trim() || null }), text: 'Salvar motor PHD' })),
       h('div', { class: 'toolbar' },
         field('Xmx do MAT em GiB (vazio = automático)', 'set.xmx', h('input', { type: 'number', min: 1, max: 64, value: st.xmxGiB || '', onchange: (e) => save({ xmxGiB: e.target.value ? Number(e.target.value) : null }) })),
         field('Limite de upload (GiB)', 'set.upload', h('input', { type: 'number', min: 1, max: 200, value: st.maxUploadGiB, onchange: (e) => save({ maxUploadGiB: Number(e.target.value) }) }))),
       h('h3', null, 'Saúde do ambiente', helpBtn('set.health')),
       h('dl', { class: 'grid2' },
         h('dt', null, 'Docker', helpBtn('set.docker')), h('dd', { text: hl.docker.available ? `disponível (${fmtB(hl.docker.memTotal)} de memória, ${hl.docker.cpus} CPUs)` : `indisponível: ${hl.docker.reason}` }),
-        h('dt', null, 'Arquivos do motor', helpBtn('set.engineFiles')), h('dd', { text: hl.engineFiles ? 'presentes' : 'ausentes — a análise profunda de heap fica desabilitada (veja o README)' }),
+        h('dt', null, 'Arquivos do motor', helpBtn('set.engineFiles')), h('dd', { text: hl.engineFiles ? 'presentes' : 'ausentes — o motor Docker fica desabilitado (veja o README)' }),
         h('dt', null, 'Pasta de dados', helpBtn('set.dataDir')), h('dd', { class: 'mono', text: hl.dataDir }),
         h('dt', null, 'Análise em execução', helpBtn('set.queue')), h('dd', { text: hl.runningJob || 'nenhuma' })),
       h('h3', null, 'Casos', helpBtn('set.cases')),
@@ -1011,10 +1160,11 @@
     const es = new EventSource('/api/events');
     es.onmessage = async (m) => {
       let e; try { e = JSON.parse(m.data); } catch { return; }
+      if (e.type === 'assistance' && e.instanceId === S.iid) { await assistant.refresh(); return; }
       if (e.type === 'instance' && e.instanceId === S.iid) {
         const inst = await api('GET', `/api/state?instance=${encodeURIComponent(S.iid)}`).then((x) => x.instance).catch(() => null);
         if (!inst) return;
-        if (inst.caseId && inst.caseId !== S.caseId) { S.cases = await api('GET', '/api/cases'); S.caseId = inst.caseId; renderCasePicker(); }
+        if (inst.caseId && inst.caseId !== S.caseId) { assistant.interrupt(); S.cases = await api('GET', '/api/cases'); S.caseId = inst.caseId; renderCasePicker(); await assistant.refresh(); }
         if (inst.focus && inst.seq !== S.focusSeq) { S.focusSeq = inst.seq; applyFocus(inst.focus, false); }
         return;
       }
@@ -1028,11 +1178,18 @@
     S.help = await fetch('/help.pt-BR.json').then((r) => r.json()).catch(() => ({}));
     for (const el of document.querySelectorAll('span[data-help]')) el.replaceWith(helpBtn(el.dataset.help));
     for (const b of document.querySelectorAll('nav [data-view]')) b.onclick = () => go(b.dataset.view);
+    const navItems = $('#navItems');
+    $('#navPrev').onclick = () => navItems.scrollBy({ left: -Math.max(120, navItems.clientWidth * 0.75), behavior: 'instant' });
+    $('#navNext').onclick = () => navItems.scrollBy({ left: Math.max(120, navItems.clientWidth * 0.75), behavior: 'instant' });
+    navItems.addEventListener('scroll', updateNavArrows);
+    navItems.addEventListener('focusin', (e) => { if (matchMedia('(max-width: 900px)').matches) e.target.scrollIntoView({ block: 'nearest', inline: 'nearest' }); });
+    new ResizeObserver(updateNavArrows).observe(navItems);
     $('#caseSelect').onchange = (e) => setCase(e.target.value);
     $('#newCase').onclick = newCase;
     try { await loadState(); } catch (e) { $('#main').replaceChildren(h('div', { class: 'errbox', text: `Falha ao iniciar: ${e.message}` })); return; }
     if (S.caseId && S.view === 'artifacts' && S.cases.find((c) => c.id === S.caseId && c.artifacts > 0)) S.view = 'overview';
     await render();
+    await assistant.refresh();
     connectEvents();
   }
   boot();
