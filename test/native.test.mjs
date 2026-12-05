@@ -72,10 +72,10 @@ test('compareNmt + rules: native growth ≥ 8 MiB is a finding; heap growth is n
   const m = model([{ type: 'nmt', data: { nmt: a } }, { type: 'nmt', data: { nmt: b } }]);
   const grow = m.findings.filter((f) => f.rule === 'nmt-cresce');
   assert.equal(grow.length, 1);
-  assert.match(grow[0].claim, /Thread/);
+  assert.match(String(grow[0].claim), /Thread/);
   const top = m.findings.find((f) => f.rule === 'nmt');
-  assert.match(top.claim, /Thread/);
-  assert.doesNotMatch(top.claim, /Java Heap/);
+  assert.match(String(top.claim), /Thread/);
+  assert.doesNotMatch(String(top.claim), /Java Heap/);
 
   const onlyHeap = model([{ type: 'nmt', data: { nmt: a } }, { type: 'nmt', data: { nmt: parseNmt(nmtText(4000, 250000)) } }]);
   assert.equal(onlyHeap.findings.filter((f) => f.rule === 'nmt-cresce').length, 0);

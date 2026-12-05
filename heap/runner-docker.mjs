@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
+import { tr } from '../i18n/server.mjs';
 
 const CONTEXT = path.join(path.dirname(fileURLToPath(import.meta.url)), 'docker');
 const CONTEXT_FILES = ['Dockerfile', 'run-mat.sh', 'run-phd.sh', 'jda.xml', 'phd.cmds'];
@@ -41,19 +42,19 @@ export function imageTag() {
 
 export async function dockerInfo() {
   const r = await run('docker', ['info', '--format', '{{.MemTotal}} {{.NCPU}} {{.OSType}}'], { timeoutMs: 20000 });
-  if (r.code !== 0) return { available: false, reason: r.code === 127 ? 'docker não encontrado no PATH' : 'Docker não respondeu (o Docker Desktop está aberto?)' };
+  if (r.code !== 0) return { available: false, reason: r.code === 127 ? tr('docker não encontrado no PATH') : tr('Docker não respondeu (o Docker Desktop está aberto?)') };
   const [mem, cpus, os] = r.out.trim().split(/\s+/);
   return { available: true, memTotal: Number(mem) || null, cpus: Number(cpus) || null, osType: os };
 }
 
 export async function ensureImage({ onLine, signal } = {}) {
-  if (!contextReady()) throw Object.assign(new Error('Motor de heap não instalado: faltam os arquivos de heap/docker (Dockerfile e scripts).'), { code: 'engine_missing' });
+  if (!contextReady()) throw Object.assign(new Error(tr('Motor de heap não instalado: faltam os arquivos de heap/docker (Dockerfile e scripts).')), { code: 'engine_missing' });
   const tag = imageTag();
   const i = await run('docker', ['image', 'inspect', '--format', '{{.Id}}', tag], { timeoutMs: 20000 });
   if (i.code === 0) return tag;
   onLine?.('JDA-PHASE build-image');
   const b = await run('docker', ['build', '--label', 'jda=1', '-t', tag, CONTEXT], { timeoutMs: 30 * 60000, onLine, signal });
-  if (b.code !== 0) throw Object.assign(new Error('falha ao construir a imagem do motor: ' + (b.err || b.out).slice(-600)), { code: 'engine_build' });
+  if (b.code !== 0) throw Object.assign(new Error(tr('falha ao construir a imagem do motor: ') + (b.err || b.out).slice(-600)), { code: 'engine_build' });
   return tag;
 }
 
@@ -63,7 +64,7 @@ export async function removeContainer(name) { await run('docker', ['rm', '-f', n
 
 /** kind: 'hprof' | 'phd'. inputPath: real path of the original (read-only mount). */
 export async function runEngine({ jobId, kind, inputPath, outDir, xmx, memLimitBytes, onLine, signal }) {
-  if (!/^\d+[mg]$/.test(xmx)) throw Object.assign(new Error('xmx inválido'), { code: 'invalid_input' });
+  if (!/^\d+[mg]$/.test(xmx)) throw Object.assign(new Error(tr('xmx inválido')), { code: 'invalid_input' });
   const tag = await ensureImage({ onLine, signal });
   const name = containerName(jobId);
   const args = ['run', '--rm', '--name', name, '--label', 'jda=1', '--label', `jda.job=${jobId}`, '--network', 'none',
@@ -79,7 +80,7 @@ export async function runEngine({ jobId, kind, inputPath, outDir, xmx, memLimitB
     if (signal?.aborted) throw Object.assign(new Error('cancelado'), { code: 'cancelled' });
     if (r.code !== 0 || !/JDA-DONE/.test(r.out)) {
       const oom = r.code === 137 || /OutOfMemoryError/.test(tail);
-      throw Object.assign(new Error(oom ? 'Memória insuficiente para o MAT (aumente o Xmx/limite do Docker nas Configurações).' : `o motor terminou com código ${r.code}: ${tail.slice(-500)}`), { code: oom ? 'engine_oom' : 'engine_failed' });
+      throw Object.assign(new Error(oom ? tr('Memória insuficiente para o MAT (aumente o Xmx/limite do Docker nas Configurações).') : tr`o motor terminou com código ${r.code}: ${tail.slice(-500)}`), { code: oom ? 'engine_oom' : 'engine_failed' });
     }
     return { warnings: r.out.split(/\r?\n/).filter((l) => l.startsWith('JDA-WARN')).map((l) => l.slice(9)) };
   } finally {

@@ -1,5 +1,6 @@
 // Normalized model shared by every adapter. Each result declares capabilities, units, truncation,
 // provenance and the reason for anything absent.
+import { tr } from '../i18n/server.mjs';
 
 export const MODEL_VERSION = 1;
 
@@ -16,7 +17,7 @@ export function poolOf(name) {
   let prev = null;
   let n = name;
   while (prev !== n) { prev = n; n = n.replace(/[-_#.\s]*\d+$/, ''); }
-  return n || '(sem nome)';
+  return n || tr('(sem nome)');
 }
 
 /** "java.lang.Thread.sleep(java.base@21/Thread.java:509)" → parts; tolerant to OpenJ9 "a/b/C.m(F.java:1(Compiled Code))". */

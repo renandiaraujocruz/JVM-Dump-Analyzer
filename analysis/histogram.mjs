@@ -1,6 +1,7 @@
 // Class histograms: HotSpot (jmap -histo / jcmd GC.class_histogram), OpenJ9 (jcmd GC.class_histogram)
 // and jdmpview "info class" (used for PHD). Bytes are shallow sizes; retained size needs a heap engine.
 import { normClass } from './model.mjs';
+import { tr } from '../i18n/server.mjs';
 
 export function looksLikeHistogram(text) {
   return /^\s*num\s+#instances\s+#bytes\s+class name/m.test(text)
@@ -41,7 +42,7 @@ export function parseHistogram(text, { artifactId = 'a', label = 'histograma', t
     id: `${artifactId}-h0`, artifactId, label, kind: 'histogram', source, time,
     rows: list, total,
     capabilities: { shallow: 'supported', retained: 'unavailable', instances: 'supported' },
-    limits: ['Bytes rasos (shallow): não incluem o que o objeto mantém vivo. Retido exige o MAT (Aprofundar).'],
+    limits: [tr('Bytes rasos (shallow): não incluem o que o objeto mantém vivo. Retido exige o MAT (Aprofundar).')],
   };
 }
 

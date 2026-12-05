@@ -2,6 +2,7 @@
 // Parsing rules mirror spec-council's thread_dump_summary.py (golden-tested) plus: ownable synchronizers
 // (-l), structured declared deadlocks, homonymous threads kept apart, CRLF, virtual-thread coverage warning.
 import { parseFrame, finishThread, assignHomonyms, normAddr } from './model.mjs';
+import { tr } from '../i18n/server.mjs';
 
 const HEADER_RE = /^"(.*)"\s(.*)$/;
 const STATE_RE = /^\s+java\.lang\.Thread\.State:\s+(\w+)(?:\s+\((.*)\))?/;
@@ -134,11 +135,11 @@ export function parseHotspot(text, { artifactId = 'a', label = 'dump' } = {}) {
     const warnings = [];
     const hasCarrier = threads.some((t) => t.frames.some((f) => /VirtualThread|jdk\.internal\.vm\.Continuation/.test(f.cls)));
     if (hasCarrier || (jdk && Number(jdk[1]) >= 21)) {
-      warnings.push({ code: 'virtual_threads_coverage', text: 'jstack/jcmd Thread.print não listam virtual threads; elas só aparecem em Thread.dump_to_file (JSON). Threads ausentes aqui podem existir.' });
+      warnings.push({ code: 'virtual_threads_coverage', text: tr('jstack/jcmd Thread.print não listam virtual threads; elas só aparecem em Thread.dump_to_file (JSON). Threads ausentes aqui podem existir.') });
     }
     const hasOwnableSection = /Locked ownable synchronizers:/.test(p.text);
     if (!hasOwnableSection) {
-      warnings.push({ code: 'no_ownable', text: 'Dump sem "-l": sincronizadores java.util.concurrent possuídos não foram listados; as detentoras de ReentrantLock e afins ficam desconhecidas.' });
+      warnings.push({ code: 'no_ownable', text: tr('Dump sem "-l": sincronizadores java.util.concurrent possuídos não foram listados; as detentoras de ReentrantLock e afins ficam desconhecidas.') });
     }
     return {
       id: `${artifactId}-s${i}`, artifactId, index: i,

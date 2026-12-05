@@ -1,9 +1,10 @@
 // What the agent may receive (DA-4): metadata by allowlist — class, package, counts, bytes, states, method
 // frames, sanitized thread names. Never String literals, properties, paths, ENVINFO, cgroup, triggers, MAT text.
 import { sanitizeName, maskText } from './mask.mjs';
+import { Msg } from '../i18n/server.mjs';
 
 const n = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
-const s = (v, max = 300) => (typeof v === 'string' ? sanitizeName(v, max) : null);
+const s = (v, max = 300) => (typeof v === 'string' || v instanceof Msg ? sanitizeName(v, max) : null);
 
 export function pThreadRow(r) {
   return {
@@ -60,7 +61,7 @@ export function pDominator(d) {
 }
 
 export function pOverview(o) {
-  const t = (x) => (typeof x === 'string' ? maskText(x) : { text: maskText(x.text), findingId: x.findingId });
+  const t = (x) => (typeof x === 'string' || x instanceof Msg ? maskText(x) : { text: maskText(x.text), findingId: x.findingId });
   return { know: o.know.map(t), dontKnow: o.dontKnow.map(t), cannot: o.cannot.map(t), next: o.next.map(t), counts: o.counts };
 }
 

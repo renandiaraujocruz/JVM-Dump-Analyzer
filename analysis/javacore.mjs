@@ -3,13 +3,14 @@
 // NATIVEMEMINFO tree, GC history and cgroup info. ENVINFO is read only for the JVM version and cgroups;
 // command line, environment variables and paths are never extracted.
 import { parseFrame, finishThread, assignHomonyms, normAddr } from './model.mjs';
+import { tr } from '../i18n/server.mjs';
 
 const STATE_MAP = {
   R: 'RUNNABLE', CW: 'WAITING', B: 'BLOCKED', MW: 'BLOCKED', P: 'WAITING', S: 'SUSPENDED', Z: 'TERMINATED', D: 'TERMINATED',
 };
 const STATE_DETAIL = {
-  R: 'executável', CW: 'espera condicional (wait/sleep)', B: 'bloqueada em monitor', MW: 'esperando monitor',
-  P: 'estacionada (park)', S: 'suspensa', Z: 'zumbi', D: 'morta',
+  R: tr('executável'), CW: tr('espera condicional (wait/sleep)'), B: tr('bloqueada em monitor'), MW: tr('esperando monitor'),
+  P: tr('estacionada (park)'), S: tr('suspensa'), Z: tr('zumbi'), D: tr('morta'),
 };
 
 export function looksLikeJavacore(text) {
@@ -171,7 +172,7 @@ export function parseJavacore(text, { artifactId = 'a', label = 'javacore' } = {
         d.edges.push({ thread: c[i].name, kind: 'monitor', addr: c[i + 1].obj.addr, cls: c[i + 1].obj.cls, heldBy: c[i + 2].name });
       }
     }
-    d.text = d.edges.map((e) => `"${e.thread}" espera ${e.cls}@${e.addr}, possuído por "${e.heldBy}"`).join('\n');
+    d.text = d.edges.map((e) => tr`"${e.thread}" espera ${e.cls}@${e.addr}, possuído por "${e.heldBy}"`).join('\n');
     delete d.chain;
   }
   const hasCpu = threads.some((t) => t.cpuMs != null);
@@ -193,8 +194,8 @@ export function parseJavacore(text, { artifactId = 'a', label = 'javacore' } = {
       nativeMemory: out.nativeMemory.length ? 'supported' : 'unavailable',
     },
     warnings: [
-      { code: 'openj9_states', text: 'Estados do OpenJ9 são mostrados como no original (R, CW, B, P…). CW junta wait() e sleep(); P é park (j.u.c).' },
-      { code: 'ownable_partial', text: 'O javacore não lista sincronizadores possuídos por thread; a detentora só é conhecida quando aparece em "Parked on … Owned by".' },
+      { code: 'openj9_states', text: tr('Estados do OpenJ9 são mostrados como no original (R, CW, B, P…). CW junta wait() e sleep(); P é park (j.u.c).') },
+      { code: 'ownable_partial', text: tr('O javacore não lista sincronizadores possuídos por thread; a detentora só é conhecida quando aparece em "Parked on … Owned by".') },
     ],
   }];
 }

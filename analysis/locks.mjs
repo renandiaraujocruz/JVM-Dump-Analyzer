@@ -1,6 +1,7 @@
 // Lock graph per snapshot. Distinguishes: deadlock declared by the JVM ≠ cycle inferred by us ≠ not enough
 // information (waiters exist but nobody is listed as holding the lock).
 import { link } from './links.mjs';
+import { tr } from '../i18n/server.mjs';
 
 export function buildLocks(snap) {
   const monitors = new Map();
@@ -52,12 +53,12 @@ export function buildLocks(snap) {
   const cyclesOut = cycles.map((c) => {
     const names = new Set(c.map(nameOf));
     const declared = declaredSets.some((s) => s.size === names.size && [...s].every((n) => names.has(n)));
-    return { threads: c, declared, status: declared ? 'declarado pela JVM' : 'ciclo inferido' };
+    return { threads: c, declared, status: declared ? tr('declarado pela JVM') : 'ciclo inferido' };
   });
   for (const d of snap.deadlocks || []) {
     const ids = d.edges.map((e) => snap.threads.find((t) => t.name === e.thread)?.id).filter(Boolean);
     if (!cyclesOut.some((c) => c.declared && ids.every((i) => c.threads.includes(i)))) {
-      cyclesOut.push({ threads: ids, declared: true, status: 'declarado pela JVM', text: d.text });
+      cyclesOut.push({ threads: ids, declared: true, status: tr('declarado pela JVM'), text: d.text });
     }
   }
   const list = [...monitors.values()].map((m) => {

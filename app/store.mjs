@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import { tr, persistJSON } from '../i18n/server.mjs';
 
 export const FORMAT_PREFIX = 'jvm-dump-analyzer/';
 
@@ -28,7 +29,7 @@ export async function writeAtomic(file, data) {
 
 export async function writeDoc(file, kind, body) {
   const doc = { format: FORMAT_PREFIX + kind, version: 1, ...body };
-  await writeAtomic(file, JSON.stringify(doc));
+  await writeAtomic(file, persistJSON(doc)); // sempre em pt-BR: o arquivo não depende do idioma da requisição
   return doc;
 }
 
@@ -37,17 +38,17 @@ export async function readDoc(file, kind, fallback = null) {
   let raw;
   try { raw = await fsp.readFile(file, 'utf8'); } catch (e) {
     if (e.code === 'ENOENT') return fallback;
-    throw new StoreError('storage_error', `não foi possível ler ${path.basename(file)}: ${e.code}`);
+    throw new StoreError('storage_error', tr`não foi possível ler ${path.basename(file)}: ${e.code}`);
   }
   let doc;
   try { doc = JSON.parse(raw); } catch {
-    throw new StoreError('storage_corrupt', `${path.basename(file)} está corrompido; não foi alterado`);
+    throw new StoreError('storage_corrupt', tr`${path.basename(file)} está corrompido; não foi alterado`);
   }
   if (!doc || doc.format !== FORMAT_PREFIX + kind) {
-    throw new StoreError('storage_corrupt', `${path.basename(file)} não tem o formato esperado (${kind})`);
+    throw new StoreError('storage_corrupt', tr`${path.basename(file)} não tem o formato esperado (${kind})`);
   }
   if (doc.version !== 1) {
-    throw new StoreError('storage_version', `${path.basename(file)} tem versão ${doc.version}, não suportada`);
+    throw new StoreError('storage_version', tr`${path.basename(file)} tem versão ${doc.version}, não suportada`);
   }
   return doc;
 }
@@ -69,7 +70,7 @@ export async function withLock(lockDir, fn, { staleMs = 30000, waitMs = 20000 } 
         const st = await fsp.stat(lockDir);
         if (Date.now() - st.mtimeMs > staleMs) { await fsp.rm(lockDir, { recursive: true, force: true }); continue; }
       } catch { continue; }
-      if (Date.now() - start > waitMs) throw new StoreError('busy', 'recurso ocupado por outro processo; tente novamente');
+      if (Date.now() - start > waitMs) throw new StoreError('busy', tr('recurso ocupado por outro processo; tente novamente'));
       await sleep(25 + Math.random() * 50);
     }
   }

@@ -88,5 +88,5 @@ test('homonymous threads are kept apart (no merge) and repeated-stack check uses
 test('without a heap dump nothing claims "retido" (dominates links absent)', () => {
   const m = model([jstack(deadlockThreads, { deadlock: DEADLOCK })]);
   assert.ok(!m.findings.some((f) => f.links.some((l) => l.type === 'dominates')));
-  assert.ok(m.overview.cannot.some((c) => /retid|heap/i.test(typeof c === 'string' ? c : c.text)));
+  assert.ok(m.overview.cannot.some((c) => /retid|heap/i.test(typeof c === 'string' || c instanceof String ? String(c) : c.text)));
 });

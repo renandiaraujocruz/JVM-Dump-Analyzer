@@ -1,9 +1,10 @@
 import fsp from 'node:fs/promises';
 import path from 'node:path';
+import { persistJSON } from '../i18n/server.mjs';
 
 /** Local per-case log of attach / reveal / export / discard. Append-only NDJSON; no payload values. */
 export async function audit(caseDir, event, detail = {}) {
-  const line = JSON.stringify({ at: new Date().toISOString(), event, ...detail }) + '\n';
+  const line = persistJSON({ at: new Date().toISOString(), event, ...detail }) + '\n';
   try {
     await fsp.mkdir(caseDir, { recursive: true });
     await fsp.appendFile(path.join(caseDir, 'audit.ndjson'), line);

@@ -3,6 +3,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { tr } from '../i18n/server.mjs';
 
 const DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'profiles');
 let cache = null;
@@ -39,9 +40,9 @@ export function suggestProfiles(snapshots) {
           else if (s.frameRe && t.frames.some((f) => s.frameRe.test(f.cls))) hits++;
         }
       }
-      if (hits) { score += s.weight; reasons.push(`${s.reason} (${hits} ocorrência${hits > 1 ? 's' : ''})`); }
+      if (hits) { score += s.weight; reasons.push(tr`${tr(s.reason)} (${hits} ocorrência${hits > 1 ? 's' : ''})`); }
     }
-    if (score) res.push({ id, label: p.label, score, reasons, validatedOn: p.validatedOn });
+    if (score) res.push({ id, label: p.label, score, reasons, validatedOn: p.validatedOn });  // texto do perfil traduzido na exibição (catálogo)
   }
   res.sort((a, b) => b.score - a.score);
   if (res.length > 1 && res[0].score === res[1].score) res.forEach((r) => { r.tie = true; });
@@ -54,9 +55,9 @@ export function classify(thread, profileId) {
   const chain = profileId && profiles[profileId] && profileId !== 'generic' ? [profiles[profileId], profiles.generic] : [profiles.generic];
   for (const p of chain) {
     for (const pool of p.pools) {
-      if (pool.re.test(thread.name)) return { role: pool.role, reason: pool.reason, profile: p.id };
+      if (pool.re.test(thread.name)) return { role: pool.role, reason: tr(pool.reason), profile: p.id };
     }
   }
-  if (thread.internal) return { role: 'jvm-internal', reason: 'sem frames Java (thread interna da JVM)', profile: 'generic' };
-  return { role: 'application', reason: 'nome não reconhecido pelo perfil', profile: 'generic' };
+  if (thread.internal) return { role: 'jvm-internal', reason: tr('sem frames Java (thread interna da JVM)'), profile: 'generic' };
+  return { role: 'application', reason: tr('nome não reconhecido pelo perfil'), profile: 'generic' };
 }

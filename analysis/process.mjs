@@ -6,6 +6,7 @@ import { parseHistogram } from './histogram.mjs';
 import { parseJsonThreadDump } from './threaddump-json.mjs';
 import { parseGcLog, parseNmt } from './gclog-nmt.mjs';
 import { ADAPTERS } from './detect.mjs';
+import { tr } from '../i18n/server.mjs';
 
 export const TEXT_LIMIT = 512 * 1024 * 1024;
 
@@ -26,10 +27,10 @@ export function isDeepType(type) { return type === 'hprof' || type === 'phd'; }
 
 export async function triageFile(file, artifact) {
   const st = await fsp.stat(file);
-  if (st.size > TEXT_LIMIT) throw Object.assign(new Error(`arquivo de texto acima de ${TEXT_LIMIT / 1024 ** 2} MiB`), { code: 'too_large' });
+  if (st.size > TEXT_LIMIT) throw Object.assign(new Error(tr`arquivo de texto acima de ${TEXT_LIMIT / 1024 ** 2} MiB`), { code: 'too_large' });
   const text = await fsp.readFile(file, 'utf8');
   const r = parseText(artifact.type, text, { artifactId: artifact.id, label: artifact.label, time: artifact.time || null });
-  if (!r) throw Object.assign(new Error(`tipo ${artifact.type} não tem triagem em texto`), { code: 'unsupported' });
-  if (r.snapshots && !r.snapshots.some((s) => s.threads.length)) throw Object.assign(new Error('nenhuma thread reconhecida no arquivo'), { code: 'parse_error' });
+  if (!r) throw Object.assign(new Error(tr`tipo ${artifact.type} não tem triagem em texto`), { code: 'unsupported' });
+  if (r.snapshots && !r.snapshots.some((s) => s.threads.length)) throw Object.assign(new Error(tr('nenhuma thread reconhecida no arquivo')), { code: 'parse_error' });
   return r;
 }

@@ -1,5 +1,6 @@
 // GC log (JDK 9+ unified logging, -Xlog:gc) and Native Memory Tracking summary (jcmd VM.native_memory summary).
 // Both feed the "Heap vs. Nativo" view. Only numbers and phase names are kept.
+import { tr } from '../i18n/server.mjs';
 
 export function looksLikeGcLog(text) {
   return /^\[[^\]]*\]\[(?:info|debug)\]\[gc[\],]/m.test(text) || /\bGC\(\d+\) Pause /.test(text);
@@ -41,7 +42,7 @@ export function parseGcLog(text, { artifactId = 'a', label = 'GC log' } = {}) {
       floorsAfterFull: afterFull,
     },
     capabilities: { pauses: pauses.length ? 'supported' : 'unavailable' },
-    limits: ['Somente linhas "GC(n) Pause …" do log unificado. Logs JDK 8 (-XX:+PrintGCDetails) e ZGC/Shenandoah («Garbage Collection …») não são lidos.'],
+    limits: [tr('Somente linhas "GC(n) Pause …" do log unificado. Logs JDK 8 (-XX:+PrintGCDetails) e ZGC/Shenandoah («Garbage Collection …») não são lidos.')],
   };
 }
 
@@ -92,7 +93,7 @@ export function parseNmt(text, { artifactId = 'a', label = 'NMT' } = {}) {
       classes: classRow && classRow.classes != null ? classRow.classes : null,
     },
     capabilities: { native: rows.length ? 'supported' : 'unavailable' },
-    limits: ['NMT só cobre memória alocada pela JVM; bibliotecas nativas (JNI, glibc arenas) ficam de fora.'],
+    limits: [tr('NMT só cobre memória alocada pela JVM; bibliotecas nativas (JNI, glibc arenas) ficam de fora.')],
   };
 }
 

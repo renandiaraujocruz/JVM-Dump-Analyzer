@@ -8,6 +8,7 @@ import { parseHistogram } from '../analysis/histogram.mjs';
 import { normAddr, normClass } from '../analysis/model.mjs';
 import { link } from '../analysis/links.mjs';
 import { maskText } from '../app/mask.mjs';
+import { tr } from '../i18n/server.mjs';
 
 const pageOf = (pages, prefix) => [...pages.keys()].filter((k) => new RegExp(`(^|/)pages/${prefix}\\d*\\.(csv|txt)$`).test(k)).sort(byPageNo);
 function byPageNo(a, b) { return (Number(/(\d+)\.\w+$/.exec(a)?.[1]) || 0) - (Number(/(\d+)\.\w+$/.exec(b)?.[1]) || 0); }
@@ -29,7 +30,7 @@ export async function buildHprofResult(outDir) {
   const [hp] = pageOf(pages, 'histogram');
   const [dp] = pageOf(pages, 'dominators');
   const [tp] = pageOf(pages, 'threads');
-  if (!hp || !dp) throw Object.assign(new Error('relatório do MAT sem histograma ou dominadores (falha silenciosa do MAT)'), { code: 'mat_output' });
+  if (!hp || !dp) throw Object.assign(new Error(tr('relatório do MAT sem histograma ou dominadores (falha silenciosa do MAT)')), { code: 'mat_output' });
   const histogram = parseTable(txt(hp), ['Class Name', 'Objects', 'Shallow Heap']).map((r) => ({
     cls: normClass(r['Class Name']), instances: num(r.Objects), shallow: num(r['Shallow Heap']), retained: num(r['Retained Heap']), retainedApprox: true,
   }));
@@ -51,17 +52,17 @@ export async function buildHprofResult(outDir) {
       daemon: r['Is Daemon'] === 'true', state: r.State || null,
     };
   }) : [];
-  if (!tp) warnings.push({ code: 'no_thread_overview', text: 'O MAT não gerou a visão de threads; elos thread→objeto indisponíveis.' });
+  if (!tp) warnings.push({ code: 'no_thread_overview', text: tr('O MAT não gerou a visão de threads; elos thread→objeto indisponíveis.') });
 
   let stacks = [];
-  try { stacks = parseThreadsFile(await fsp.readFile(path.join(outDir, 'heap.threads'), 'utf8')); } catch { warnings.push({ code: 'no_threads_file', text: 'Arquivo de stacks do MAT (.threads) ausente: frames e locais por thread indisponíveis.' }); }
+  try { stacks = parseThreadsFile(await fsp.readFile(path.join(outDir, 'heap.threads'), 'utf8')); } catch { warnings.push({ code: 'no_threads_file', text: tr('Arquivo de stacks do MAT (.threads) ausente: frames e locais por thread indisponíveis.') }); }
   const locals = new Map();
   try {
     for (const r of parseTable(await fsp.readFile(path.join(outDir, 'locals.csv'), 'utf8'), ['addr', 'cls'])) {
       const dm = /\[id=(0x[0-9a-fA-F]+)\]/.exec(r.dom || '');
       locals.set(normAddr(r.addr), { cls: normClass(r.cls), shallow: num(r.shallow), retained: num(r.retained), dominator: dm ? normAddr(dm[1]) : null });
     }
-  } catch { if (stacks.length) warnings.push({ code: 'no_locals', text: 'Consulta de locais não concluiu: tamanhos e dominância dos objetos referenciados por frame indisponíveis.' }); }
+  } catch { if (stacks.length) warnings.push({ code: 'no_locals', text: tr('Consulta de locais não concluiu: tamanhos e dominância dos objetos referenciados por frame indisponíveis.') }); }
 
   const byAddr = new Map(threadRows.map((t) => [t.address, t]));
   const refCount = new Map();
@@ -99,14 +100,14 @@ export async function buildHprofResult(outDir) {
     const fromFrames = links.filter((l) => l.object === d.address && l.type === 'referencesFromFrame');
     d.links = fromFrames.length
       ? fromFrames.map((l) => ({ type: l.type, label: l.label, from: l.from, frame: l.frame, state: l.state }))
-      : [{ type: null, label: 'sem elo com thread', state: 'não atribuível', reason: d.isClass ? 'mantido por campo estático da classe (raiz do GC), não por uma thread' : 'nenhum frame de thread referencia este objeto diretamente' }];
+      : [{ type: null, label: tr('sem elo com thread'), state: 'não atribuível', reason: d.isClass ? tr('mantido por campo estático da classe (raiz do GC), não por uma thread') : tr('nenhum frame de thread referencia este objeto diretamente') }];
   }
   const suspects = [];
   const txtPages = [...pages.keys()].filter((k) => /pages\/.+\.txt$/.test(k)).sort(byPageNo);
   let cur = null;
   for (const k of txtPages) {
     const base = k.split('/').pop();
-    if (/^Description/.test(base)) { cur = { title: `Suspeito ${suspects.length + 1}`, description: maskText(stripTags(txt(k))).slice(0, 4000), path: null, accumulated: null }; suspects.push(cur); }
+    if (/^Description/.test(base)) { cur = { title: tr`Suspeito ${suspects.length + 1}`, description: maskText(stripTags(txt(k))).slice(0, 4000), path: null, accumulated: null }; suspects.push(cur); }
     else if (cur && /^Shortest_Paths/.test(base)) cur.path = maskText(txt(k)).slice(0, 8000);
     else if (cur && /^Accumulated_Objects/.test(base) && !cur.accumulated) cur.accumulated = maskText(txt(k)).slice(0, 8000);
   }
@@ -116,21 +117,21 @@ export async function buildHprofResult(outDir) {
     histogram, dominators, threads, links, suspects,
     capabilities: { heap: 'supported', retained: 'supported', heapThreads: stacks.length ? 'supported' : 'unavailable', locals: locals.size ? 'supported' : 'unavailable' },
     warnings,
-    limits: ['Retido por classe no histograma é aproximado (MAT APPROXIMATE).', 'Locais por frame vêm das raízes de GC da thread; locais otimizados pelo JIT podem não aparecer.'],
+    limits: [tr('Retido por classe no histograma é aproximado (MAT APPROXIMATE).'), tr('Locais por frame vêm das raízes de GC da thread; locais otimizados pelo JIT podem não aparecer.')],
   };
 }
 
 export async function buildPhdResult(outDir) {
   const text = await fsp.readFile(path.join(outDir, 'phd-info.txt'), 'utf8');
-  const h = parseHistogram(text, { artifactId: 'phd', label: 'PHD' });
-  if (!h.rows.length) throw Object.assign(new Error('jdmpview não produziu a tabela de classes'), { code: 'mat_output' });
+  const h = parseHistogram(text, { artifactId: 'phd', label: tr('PHD') });
+  if (!h.rows.length) throw Object.assign(new Error(tr('jdmpview não produziu a tabela de classes')), { code: 'mat_output' });
   return {
     engine: 'jdmpview', format: 'phd',
     summary: { usedBytes: h.total.bytes, objects: h.total.instances, classes: h.rows.length, retainedAvailable: false },
     histogram: h.rows.map((r) => ({ cls: r.cls, instances: r.instances, shallow: r.bytes, retained: null })),
     dominators: [], threads: [], links: [], suspects: [],
     capabilities: { heap: 'partial', retained: 'unavailable', heapThreads: 'unavailable', locals: 'unavailable' },
-    warnings: [{ code: 'phd_limits', text: 'PHD não guarda valores de campos nem raízes de thread: não há retido, dominadores, caminho até a raiz nem elos com threads. Para isso, use um heap dump HPROF ou system dump.' }],
-    limits: ['Somente bytes rasos por classe.'],
+    warnings: [{ code: 'phd_limits', text: tr('PHD não guarda valores de campos nem raízes de thread: não há retido, dominadores, caminho até a raiz nem elos com threads. Para isso, use um heap dump HPROF ou system dump.') }],
+    limits: [tr('Somente bytes rasos por classe.')],
   };
 }

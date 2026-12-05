@@ -6,6 +6,7 @@ import path from 'node:path';
 import os from 'node:os';
 import crypto from 'node:crypto';
 import { readDoc, writeDoc, withLock } from './store.mjs';
+import { tr } from '../i18n/server.mjs';
 
 const STALE_MS = 45000;
 const BEAT_MS = 10000;
@@ -27,7 +28,7 @@ export function createQueue({ dataDir, execute, onChange = () => {}, log = () =>
     let names = [];
     try { names = (await fsp.readdir(jobsDir)).filter((n) => n.endsWith('.json')); } catch { return []; }
     const out = [];
-    for (const n of names) { try { const j = await readDoc(path.join(jobsDir, n), 'job'); if (j) out.push(j); } catch (e) { log(`job ilegível ${n}: ${e.message}`); } }
+    for (const n of names) { try { const j = await readDoc(path.join(jobsDir, n), 'job'); if (j) out.push(j); } catch (e) { log(tr`job ilegível ${n}: ${e.message}`); } }
     return out.sort((a, b) => a.createdAt.localeCompare(b.createdAt));
   }
 
@@ -39,7 +40,7 @@ export function createQueue({ dataDir, execute, onChange = () => {}, log = () =>
       if (same) return { job: same, reused: true };
       const done = jobs.find((j) => j.idemKey === idemKey && j.state === 'done');
       if (done && !force) return { job: done, reused: true };
-      const job = { id: `job-${Date.now().toString(36)}-${crypto.randomBytes(3).toString('hex')}`, caseId, artifactId, revision, kind, params, idemKey, state: 'queued', createdAt: new Date().toISOString(), progress: { phase: 'na fila' } };
+      const job = { id: `job-${Date.now().toString(36)}-${crypto.randomBytes(3).toString('hex')}`, caseId, artifactId, revision, kind, params, idemKey, state: 'queued', createdAt: new Date().toISOString(), progress: { phase: tr('na fila') } };
       await fsp.mkdir(jobsDir, { recursive: true });
       await write(job);
       onChange(job);
@@ -93,7 +94,7 @@ export function createQueue({ dataDir, execute, onChange = () => {}, log = () =>
           if (j.state === 'running' || j.state === 'cancel_requested') {
             if (now - Date.parse(j.heartbeat || j.startedAt) > STALE_MS) {
               j.state = j.state === 'cancel_requested' ? 'cancelled' : 'failed';
-              j.error = j.error || { code: 'interrupted', message: 'o processo que executava a análise parou de responder' };
+              j.error = j.error || { code: 'interrupted', message: tr('o processo que executava a análise parou de responder') };
               j.finishedAt = new Date().toISOString();
               j.needsCleanup = true;
               await write(j); onChange(j);
@@ -136,7 +137,7 @@ export function createQueue({ dataDir, execute, onChange = () => {}, log = () =>
           ? { state: 'cancelled' }
           : { state: 'failed', error: { code: e.code || 'engine_failed', message: String(e.message || e).slice(0, 800) } };
       } finally { clearInterval(beat); }
-      try { await update(job.id, (x) => Object.assign(x, final, { finishedAt: new Date().toISOString(), heartbeat: new Date().toISOString() })); } catch (e) { log(`fim do job: ${e.message}`); }
+      try { await update(job.id, (x) => Object.assign(x, final, { finishedAt: new Date().toISOString(), heartbeat: new Date().toISOString() })); } catch (e) { log(tr`fim do job: ${e.message}`); }
       current = null;
       setImmediate(() => tick());
     })();

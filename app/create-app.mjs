@@ -24,11 +24,12 @@ import { runNativePhd } from '../heap/runner-jdmpview.mjs';
 import { preflight } from '../heap/preflight.mjs';
 import { buildHprofResult, buildPhdResult } from '../heap/analyzer.mjs';
 import { createAssistance } from './assistance.mjs';
+import { tr, reviveDeep, src, setDefaultLocale, SOURCE_LOCALE, LOCALES } from '../i18n/server.mjs';
 
 export class AppError extends Error { constructor(code, message) { super(message); this.code = code; } }
 const fail = (code, msg) => { throw new AppError(code, msg); };
 
-const DEFAULT_SETTINGS = { allowedRoots: [], masking: true, xmxGiB: null, maxUploadGiB: 20, jdmpviewPath: null };
+const DEFAULT_SETTINGS = { allowedRoots: [], masking: true, xmxGiB: null, maxUploadGiB: 20, jdmpviewPath: null, locale: null };
 const VIEWS = ['overview', 'artifacts', 'threads', 'locks', 'memory', 'findings', 'matrix', 'flame', 'native', 'settings'];
 
 export function createApp({ dataDir = defaultDataDir(), log = () => {}, engine = dockerEngine, nativePhd = runNativePhd, startQueue = true, sendToAgent } = {}) {
@@ -41,36 +42,44 @@ export function createApp({ dataDir = defaultDataDir(), log = () => {}, engine =
   const caseDir = (id) => safeJoin(casesDir, assertId(id, 'caseId'));
   const caseFile = (id) => path.join(caseDir(id), 'case.json');
   const assistance = createAssistance({ caseDir, readCase, sendToAgent, emit });
+  getSettings().catch(() => {}); // aplica o idioma salvo já na partida (respostas ao agente)
 
   // ---------- settings (human-only through the UI) ----------
   async function getSettings() {
     const d = await readDoc(path.join(dataDir, 'settings.json'), 'settings', null);
-    return { ...DEFAULT_SETTINGS, ...(d ? stripMeta(d) : {}) };
+    const st = { ...DEFAULT_SETTINGS, ...(d ? stripMeta(d) : {}) };
+    // O idioma escolhido também vale para o que não vem de uma requisição do canvas (respostas ao agente, logs).
+    setDefaultLocale(st.locale || SOURCE_LOCALE);
+    return st;
   }
   async function updateSettings(patch) {
     return withLock(path.join(dataDir, '.settings.lock'), async () => {
       const cur = await getSettings();
       if (patch.allowedRoots !== undefined) {
-        if (!Array.isArray(patch.allowedRoots) || patch.allowedRoots.length > 20) fail('invalid_input', 'allowedRoots deve ser uma lista (até 20)');
+        if (!Array.isArray(patch.allowedRoots) || patch.allowedRoots.length > 20) fail('invalid_input', tr('allowedRoots deve ser uma lista (até 20)'));
         cur.allowedRoots = [...new Set(patch.allowedRoots.map((r) => checkRoot(r)))];
       }
       if (patch.masking !== undefined) cur.masking = !!patch.masking;
       if (patch.xmxGiB !== undefined) {
-        if (patch.xmxGiB !== null && !(Number.isInteger(patch.xmxGiB) && patch.xmxGiB >= 1 && patch.xmxGiB <= 64)) fail('invalid_input', 'xmxGiB deve ser inteiro entre 1 e 64 (ou vazio para automático)');
+        if (patch.xmxGiB !== null && !(Number.isInteger(patch.xmxGiB) && patch.xmxGiB >= 1 && patch.xmxGiB <= 64)) fail('invalid_input', tr('xmxGiB deve ser inteiro entre 1 e 64 (ou vazio para automático)'));
         cur.xmxGiB = patch.xmxGiB;
       }
       if (patch.maxUploadGiB !== undefined) {
-        if (!(Number.isInteger(patch.maxUploadGiB) && patch.maxUploadGiB >= 1 && patch.maxUploadGiB <= 200)) fail('invalid_input', 'maxUploadGiB entre 1 e 200');
+        if (!(Number.isInteger(patch.maxUploadGiB) && patch.maxUploadGiB >= 1 && patch.maxUploadGiB <= 200)) fail('invalid_input', tr('maxUploadGiB entre 1 e 200'));
         cur.maxUploadGiB = patch.maxUploadGiB;
       }
       if (patch.jdmpviewPath !== undefined) {
         const p = patch.jdmpviewPath;
-        if (p !== null && (typeof p !== 'string' || !path.isAbsolute(p))) fail('invalid_input', 'jdmpview deve ser um caminho absoluto ou vazio');
+        if (p !== null && (typeof p !== 'string' || !path.isAbsolute(p))) fail('invalid_input', tr('jdmpview deve ser um caminho absoluto ou vazio'));
         if (p !== null) {
-          try { if (!fs.statSync(p).isFile()) fail('invalid_input', 'jdmpview deve ser um arquivo'); }
-          catch (e) { if (e instanceof AppError) throw e; fail('invalid_input', `não foi possível acessar jdmpview: ${e.message}`); }
+          try { if (!fs.statSync(p).isFile()) fail('invalid_input', tr('jdmpview deve ser um arquivo')); }
+          catch (e) { if (e instanceof AppError) throw e; fail('invalid_input', tr`não foi possível acessar jdmpview: ${e.message}`); }
         }
         cur.jdmpviewPath = p;
+      }
+      if (patch.locale !== undefined) {
+        if (patch.locale !== null && !LOCALES.includes(patch.locale)) fail("invalid_input", tr`locale deve ser um de: ${LOCALES.join(", ")} (ou vazio para seguir o VS Code)`);
+        cur.locale = patch.locale;
       }
       await writeDoc(path.join(dataDir, 'settings.json'), 'settings', cur);
       emit({ type: 'settings' });
@@ -81,7 +90,7 @@ export function createApp({ dataDir = defaultDataDir(), log = () => {}, engine =
   // ---------- cases ----------
   async function readCase(id) {
     const d = await readDoc(caseFile(id), 'case', null);
-    if (!d) fail('not_found', `caso ${id} não encontrado`);
+    if (!d) fail('not_found', tr`caso ${id} não encontrado`);
     return d;
   }
   async function mutateCase(id, fn) {
@@ -98,9 +107,9 @@ export function createApp({ dataDir = defaultDataDir(), log = () => {}, engine =
   }
 
   async function createCase({ title, description = '', profile = null } = {}, by = 'agente') {
-    if (typeof title !== 'string' || !title.trim() || title.length > 200) fail('invalid_input', 'title obrigatório (até 200 caracteres)');
-    if (typeof description !== 'string' || description.length > 4000) fail('invalid_input', 'description até 4000 caracteres');
-    if (profile !== null && !PROFILE_IDS.includes(profile)) fail('invalid_input', `profile deve ser um de: ${PROFILE_IDS.join(', ')}`);
+    if (typeof title !== 'string' || !title.trim() || title.length > 200) fail('invalid_input', tr('title obrigatório (até 200 caracteres)'));
+    if (typeof description !== 'string' || description.length > 4000) fail('invalid_input', tr('description até 4000 caracteres'));
+    if (profile !== null && !PROFILE_IDS.includes(profile)) fail('invalid_input', tr`profile deve ser um de: ${PROFILE_IDS.join(', ')}`);
     const id = newId('caso');
     const doc = { id, title: title.trim(), description, profile, poolCapacity: {}, artifacts: [], findings: [], ruleReviews: [], pendingDiscards: [], createdAt: new Date().toISOString(), createdBy: by, rev: 1 };
     await fsp.mkdir(caseDir(id), { recursive: true });
@@ -127,16 +136,16 @@ export function createApp({ dataDir = defaultDataDir(), log = () => {}, engine =
 
   async function configureCase(id, patch = {}, by = 'agente') {
     return mutateCase(id, (d) => {
-      if (patch.title !== undefined) { if (typeof patch.title !== 'string' || !patch.title.trim() || patch.title.length > 200) fail('invalid_input', 'title inválido'); d.title = patch.title.trim(); }
-      if (patch.description !== undefined) { if (typeof patch.description !== 'string' || patch.description.length > 4000) fail('invalid_input', 'description inválida'); d.description = patch.description; }
-      if (patch.profile !== undefined) { if (patch.profile !== null && !PROFILE_IDS.includes(patch.profile)) fail('invalid_input', `profile deve ser um de: ${PROFILE_IDS.join(', ')} (ou null para sugestão automática)`); d.profile = patch.profile; }
+      if (patch.title !== undefined) { if (typeof patch.title !== 'string' || !patch.title.trim() || patch.title.length > 200) fail('invalid_input', tr('title inválido')); d.title = patch.title.trim(); }
+      if (patch.description !== undefined) { if (typeof patch.description !== 'string' || patch.description.length > 4000) fail('invalid_input', tr('description inválida')); d.description = patch.description; }
+      if (patch.profile !== undefined) { if (patch.profile !== null && !PROFILE_IDS.includes(patch.profile)) fail('invalid_input', tr`profile deve ser um de: ${PROFILE_IDS.join(', ')} (ou null para sugestão automática)`); d.profile = patch.profile; }
       if (patch.poolCapacity !== undefined) {
-        if (!patch.poolCapacity || typeof patch.poolCapacity !== 'object' || Object.keys(patch.poolCapacity).length > 50) fail('invalid_input', 'poolCapacity deve ser um objeto {pool: capacidade}');
-        for (const [k, v] of Object.entries(patch.poolCapacity)) if (typeof k !== 'string' || k.length > 120 || !Number.isInteger(v) || v < 1 || v > 100000) fail('invalid_input', `capacidade inválida para ${k}`);
+        if (!patch.poolCapacity || typeof patch.poolCapacity !== 'object' || Object.keys(patch.poolCapacity).length > 50) fail('invalid_input', tr('poolCapacity deve ser um objeto {pool: capacidade}'));
+        for (const [k, v] of Object.entries(patch.poolCapacity)) if (typeof k !== 'string' || k.length > 120 || !Number.isInteger(v) || v < 1 || v > 100000) fail('invalid_input', tr`capacidade inválida para ${k}`);
         d.poolCapacity = patch.poolCapacity;
       }
       if (patch.artifactOrder !== undefined) {
-        if (!Array.isArray(patch.artifactOrder)) fail('invalid_input', 'artifactOrder deve ser lista de IDs');
+        if (!Array.isArray(patch.artifactOrder)) fail('invalid_input', tr('artifactOrder deve ser lista de IDs'));
         const pos = new Map(patch.artifactOrder.map((a, i) => [a, i]));
         d.artifacts.sort((a, b) => (pos.get(a.id) ?? 1e9) - (pos.get(b.id) ?? 1e9));
       }
@@ -176,7 +185,7 @@ export function createApp({ dataDir = defaultDataDir(), log = () => {}, engine =
     await readCase(caseId);
     const settings = await getSettings();
     const max = settings.maxUploadGiB * 1024 ** 3;
-    if (length != null && length > max) fail('too_large', `arquivo maior que o limite de ${settings.maxUploadGiB} GiB`);
+    if (length != null && length > max) fail('too_large', tr`arquivo maior que o limite de ${settings.maxUploadGiB} GiB`);
     const fileName = (sanitizeName(String(name || 'arquivo'), 120).replace(/[^\w.@()+-]+/g, '_').replace(/^\.+/, '') || 'arquivo');
     const tmpId = newId('a');
     const dir = safeJoin(caseDir(caseId), 'uploads', tmpId);
@@ -184,7 +193,7 @@ export function createApp({ dataDir = defaultDataDir(), log = () => {}, engine =
     const dest = path.join(dir, fileName);
     let written = 0;
     try {
-      await pipeline(stream, async function* (src) { for await (const c of src) { written += c.length; if (written > max) throw new AppError('too_large', 'limite de upload excedido'); yield c; } }, fs.createWriteStream(dest, { flags: 'wx' }));
+      await pipeline(stream, async function* (src) { for await (const c of src) { written += c.length; if (written > max) throw new AppError('too_large', tr('limite de upload excedido')); yield c; } }, fs.createWriteStream(dest, { flags: 'wx' }));
     } catch (e) { await fsp.rm(dir, { recursive: true, force: true }); throw e; }
     const st = await fsp.stat(dest);
     let det;
@@ -204,7 +213,7 @@ export function createApp({ dataDir = defaultDataDir(), log = () => {}, engine =
   async function getArtifact(caseId, aid) {
     const d = await readCase(caseId);
     const a = d.artifacts.find((x) => x.id === aid);
-    if (!a) fail('not_found', `artefato ${aid} não encontrado`);
+    if (!a) fail('not_found', tr`artefato ${aid} não encontrado`);
     return a;
   }
 
@@ -212,7 +221,7 @@ export function createApp({ dataDir = defaultDataDir(), log = () => {}, engine =
   async function checkIdentity(d, a) {
     const file = artifactInput(d, a);
     let st;
-    try { st = await fsp.stat(file); } catch { fail('source_missing', 'o arquivo original não está mais acessível'); }
+    try { st = await fsp.stat(file); } catch { fail('source_missing', tr('o arquivo original não está mais acessível')); }
     if (st.size === a.size && Math.abs(st.mtimeMs - a.mtimeMs) < 2) return { file, changed: false };
     const hash = await partialHash(file);
     return { file, changed: hash !== a.hash, size: st.size, mtimeMs: st.mtimeMs, hash };
@@ -221,7 +230,7 @@ export function createApp({ dataDir = defaultDataDir(), log = () => {}, engine =
   async function runTriage(caseId, aid) {
     const d = await readCase(caseId);
     const a = d.artifacts.find((x) => x.id === aid);
-    if (!a) fail('not_found', 'artefato não encontrado');
+    if (!a) fail('not_found', tr('artefato não encontrado'));
     let status = 'ready';
     let error = null;
     let idn = null;
@@ -245,18 +254,18 @@ export function createApp({ dataDir = defaultDataDir(), log = () => {}, engine =
   }
 
   async function analyze(caseId, { artifactIds, level = 'triagem', force = false } = {}) {
-    if (!['triagem', 'aprofundar'].includes(level)) fail('invalid_input', 'level deve ser "triagem" ou "aprofundar"');
+    if (!['triagem', 'aprofundar'].includes(level)) fail('invalid_input', tr('level deve ser "triagem" ou "aprofundar"'));
     const d = await readCase(caseId);
     const ids = artifactIds && artifactIds.length ? artifactIds : d.artifacts.map((a) => a.id);
     const out = [];
     for (const id of ids) {
       const a = d.artifacts.find((x) => x.id === id);
-      if (!a) { out.push({ artifactId: id, status: 'error', error: { code: 'not_found', message: 'artefato não encontrado' } }); continue; }
+      if (!a) { out.push({ artifactId: id, status: 'error', error: { code: 'not_found', message: tr('artefato não encontrado') } }); continue; }
       if (isTriageType(a.type)) out.push(await runTriage(caseId, id));
       else if (isDeepType(a.type)) {
-        if (level !== 'aprofundar') { out.push({ artifactId: id, status: 'needs_deep', message: 'heap dump: use level "aprofundar" (executa o MAT; pode levar minutos)' }); continue; }
+        if (level !== 'aprofundar') { out.push({ artifactId: id, status: 'needs_deep', message: tr('heap dump: use level "aprofundar" (executa o MAT; pode levar minutos)') }); continue; }
         out.push(await enqueueDeep(caseId, a, force));
-      } else out.push({ artifactId: id, status: 'unsupported', message: ADAPTERS[a.type]?.reason || 'sem analisador' });
+      } else out.push({ artifactId: id, status: 'unsupported', message: ADAPTERS[a.type]?.reason || tr('sem analisador') });
     }
     return out;
   }
@@ -282,8 +291,8 @@ export function createApp({ dataDir = defaultDataDir(), log = () => {}, engine =
     const nativePath = a.type === 'phd' ? settings.jdmpviewPath : null;
     const { docker, pf } = await deepPlan(caseId, a, !!nativePath);
     if (!nativePath && !docker.available) return { artifactId: a.id, status: 'blocked', error: { code: 'engine_unavailable', message: docker.reason }, preflight: pf };
-    if (!nativePath && !engine.contextReady()) return { artifactId: a.id, status: 'blocked', error: { code: 'engine_missing', message: 'Motor de heap não instalado (faltam os arquivos de heap/docker).' }, preflight: pf };
-    if (!pf.ok) return { artifactId: a.id, status: 'blocked', error: { code: 'preflight', message: 'Fora do orçamento de disco/memória; veja os números do preflight.' }, preflight: pf };
+    if (!nativePath && !engine.contextReady()) return { artifactId: a.id, status: 'blocked', error: { code: 'engine_missing', message: tr('Motor de heap não instalado (faltam os arquivos de heap/docker).') }, preflight: pf };
+    if (!pf.ok) return { artifactId: a.id, status: 'blocked', error: { code: 'preflight', message: tr('Fora do orçamento de disco/memória; veja os números do preflight.') }, preflight: pf };
     const params = nativePath ? { engine: 'jdmpview-native', executable: nativePath } : { engine: 'docker-mat-1.17', xmx: pf.xmx };
     const { job, reused } = await queue.enqueue({ caseId, artifactId: a.id, revision: a.revision, kind: a.type, params, force });
     return { artifactId: a.id, status: job.state, jobId: job.id, reused, preflight: pf };
@@ -294,13 +303,13 @@ export function createApp({ dataDir = defaultDataDir(), log = () => {}, engine =
     const a = d.artifacts.find((x) => x.id === job.artifactId);
     if (!a) throw new AppError('not_found', 'artefato removido');
     const { file, changed } = await checkIdentity(d, a);
-    if (changed) throw new AppError('source_changed', 'o arquivo original mudou desde que foi anexado; reanexe');
+    if (changed) throw new AppError('source_changed', tr('o arquivo original mudou desde que foi anexado; reanexe'));
     const outDir = safeJoin(caseDir(job.caseId), 'work', a.id, `r${job.revision}`);
     await fsp.rm(outDir, { recursive: true, force: true });
     await fsp.mkdir(outDir, { recursive: true });
     const native = job.kind === 'phd' && job.params.engine === 'jdmpview-native';
     const { pf } = await deepPlan(job.caseId, a, native);
-    const phases = { parse: 'MAT: indexando o heap e gerando relatórios', locals: 'MAT: medindo objetos referenciados por frames', jdmpview: 'jdmpview: lendo o PHD (ranking de classes)', 'build-image': 'preparando a imagem do motor (primeira vez: baixa o MAT)' };
+    const phases = { parse: tr('MAT: indexando o heap e gerando relatórios'), locals: tr('MAT: medindo objetos referenciados por frames'), jdmpview: tr('jdmpview: lendo o PHD (ranking de classes)'), 'build-image': tr('preparando a imagem do motor (primeira vez: baixa o MAT)') };
     const t0 = Date.now();
     const onLine = (l) => { const m = /^JDA-PHASE (\S+)/.exec(l); if (m) progress({ phase: phases[m[1]] || m[1], since: new Date().toISOString() }); };
     const r = native
@@ -330,6 +339,9 @@ export function createApp({ dataDir = defaultDataDir(), log = () => {}, engine =
       let heap = null;
       try { tri = await readDoc(path.join(dir, 'triage.json'), 'result', null); } catch (e) { results.push({ artifact: a, status: 'error', error: { code: e.code, message: e.message } }); continue; }
       try { heap = await readDoc(path.join(dir, 'heap.json'), 'result', null); } catch (e) { log(`heap ${a.id}: ${e.message}`); }
+      // Textos gravados em pt-BR voltam a ser traduzíveis (avisos, limites, rótulos e motivos fixos).
+      if (tri) reviveDeep(tri);
+      if (heap) reviveDeep(heap);
       if (tri && a.status === 'ready') results.push({ artifact: a, status: 'ready', ...stripMeta(tri) });
       else if (heap) results.push({ artifact: a, status: 'ready', heap: heap.heap });
       else results.push({ artifact: a, status: a.status, error: a.error || null });
@@ -352,7 +364,7 @@ export function createApp({ dataDir = defaultDataDir(), log = () => {}, engine =
 
   // ---------- queries ----------
   function pickSnapshot(m, snapshotId) {
-    if (snapshotId) { const s = m.samples.find((x) => x.id === snapshotId); if (!s) fail('not_found', `amostra ${snapshotId} não encontrada`); return s; }
+    if (snapshotId) { const s = m.samples.find((x) => x.id === snapshotId); if (!s) fail('not_found', tr`amostra ${snapshotId} não encontrada`); return s; }
     return m.samples.filter((s) => s.capabilities.monitors !== 'unavailable').slice(-1)[0] || m.samples[m.samples.length - 1] || null;
   }
   const page = (rows, { page: pg = 1, pageSize = 50 } = {}) => {
@@ -391,7 +403,7 @@ export function createApp({ dataDir = defaultDataDir(), log = () => {}, engine =
     switch (kind) {
       case 'threads': {
         const snap = pickSnapshot(m, input.snapshotId);
-        if (!snap) return { kind, total: 0, rows: [], note: 'nenhuma amostra de threads no caso' };
+        if (!snap) return { kind, total: 0, rows: [], note: tr('nenhuma amostra de threads no caso') };
         const sortKey = ['name', 'state', 'cpuMs', 'depth', 'pool', 'holds', 'role', 'allocBytesSinceGc'].includes(input.sort) ? input.sort : 'name';
         const rows = filterThreads(snap, m.locks.get(snap.id), f).map((x) => P.pThreadRow(x.r)).sort(cmp(sortKey, input.sort ? order : 'asc'));
         return { kind, snapshotId: snap.id, snapshotLabel: snap.label, ...page(rows, input) };
@@ -432,7 +444,7 @@ export function createApp({ dataDir = defaultDataDir(), log = () => {}, engine =
         const heap = m.heaps[m.heaps.length - 1];
         if ((src === 'auto' || src === 'heap') && heap) { base = heap.histogram.map((r) => ({ cls: r.cls, instances: r.instances, bytes: r.shallow, retained: r.retained })); note = `heap ${heap.label}`; }
         else if (m.histograms.length) { const h = m.histograms[m.histograms.length - 1]; base = h.rows; note = `histograma ${h.label}`; }
-        if (!base) return { kind, total: 0, rows: [], note: 'nenhum histograma ou heap dump analisado' };
+        if (!base) return { kind, total: 0, rows: [], note: tr('nenhum histograma ou heap dump analisado') };
         const cmpRows = m.histCompare[0] ? new Map(m.histCompare[0].rows.map((r) => [r.cls, r])) : null;
         let rows = base.map((r) => ({ ...r, ...(cmpRows && cmpRows.get(r.cls) ? { deltaBytes: cmpRows.get(r.cls).deltaBytes, deltaInstances: cmpRows.get(r.cls).deltaInstances, monotonic: cmpRows.get(r.cls).monotonic } : {}) }));
         if (f.q) rows = rows.filter((r) => r.cls.toLowerCase().includes(String(f.q).toLowerCase()));
@@ -454,14 +466,14 @@ export function createApp({ dataDir = defaultDataDir(), log = () => {}, engine =
       }
       case 'dominators': {
         const heap = m.heaps[m.heaps.length - 1];
-        if (!heap) return { kind, total: 0, rows: [], note: 'nenhum heap dump analisado (use analyze com level "aprofundar")' };
+        if (!heap) return { kind, total: 0, rows: [], note: tr('nenhum heap dump analisado (use analyze com level "aprofundar")') };
         let rows = heap.dominators;
         if (f.q) { const q = String(f.q).toLowerCase().slice(0, 200); rows = rows.filter((d) => [d.label, d.cls, d.address, d.threadName].some((v) => String(v || '').toLowerCase().includes(q))); }
         return { kind, heap: heap.label, summary: heap.summary, ...page(rows.map(P.pDominator), input) };
       }
       case 'objects': {
         const heap = m.heaps[m.heaps.length - 1];
-        if (!heap) return { kind, total: 0, rows: [], note: 'nenhum heap dump analisado' };
+        if (!heap) return { kind, total: 0, rows: [], note: tr('nenhum heap dump analisado') };
         let threads = heap.threads.filter((t) => t.locals.length || t.retained);
         if (f.thread) threads = threads.filter((t) => t.name.toLowerCase().includes(String(f.thread).toLowerCase()));
         let rows = threads.flatMap((t) => t.locals.map((l) => ({ thread: sanitizeName(t.name), threadRetained: t.retained, frame: sanitizeName(l.frameText, 400), frameIndex: l.frame, cls: l.cls, address: l.address, shallow: l.shallow, retained: l.retained, link: l.dominatedByThread ? LINK_TYPES.dominates.label : LINK_TYPES.referencesFromFrame.label, sharedWith: l.sharedWith })));
@@ -480,7 +492,7 @@ export function createApp({ dataDir = defaultDataDir(), log = () => {}, engine =
       case 'paths': {
         const heap = m.heaps[m.heaps.length - 1];
         if (!heap) return { kind, total: 0, rows: [] };
-        return { kind, rows: heap.suspects.map((s) => ({ title: s.title, hasPath: !!s.path })), note: 'O texto dos caminhos fica só no canvas (pode conter nomes internos); aqui vão apenas os títulos.' };
+        return { kind, rows: heap.suspects.map((s) => ({ title: s.title, hasPath: !!s.path })), note: tr('O texto dos caminhos fica só no canvas (pode conter nomes internos); aqui vão apenas os títulos.') };
       }
       case 'native': return { kind, ...buildNativeView(m, { name: sanitizeName, forAgent: true }) };
       default: fail('invalid_input', 'kind deve ser threads | stacks | locks | classes | findings | dominators | objects | links | paths | native');
@@ -493,11 +505,11 @@ export function createApp({ dataDir = defaultDataDir(), log = () => {}, engine =
   }
 
   async function getThread(caseId, threadId) {
-    if (typeof threadId !== 'string' || threadId.length > 200) fail('invalid_input', 'threadId inválido');
+    if (typeof threadId !== 'string' || threadId.length > 200) fail('invalid_input', tr('threadId inválido'));
     const { m } = await loadModel(caseId);
     const snap = m.samples.find((s) => threadId.startsWith(s.id + ':'));
     const t = snap && snap.threads.find((x) => x.id === threadId);
-    if (!t) fail('not_found', `thread ${threadId} não encontrada (use query kind "threads")`);
+    if (!t) fail('not_found', tr`thread ${threadId} não encontrada (use query kind "threads")`);
     const L = m.locks.get(snap.id);
     const links = L.edges.filter((e) => e.from === t.id).map((e) => ({ ...e, from: t.name }));
     const k = threadKey(t);
@@ -505,9 +517,9 @@ export function createApp({ dataDir = defaultDataDir(), log = () => {}, engine =
     for (const h of m.heaps) {
       const ht = h.threads.filter((x) => x.name === t.name);
       if (ht.length === 1) {
-        links.push(link('possiblySameThread', t.name, `${h.label}: thread @${ht[0].address}`, 'possível', { reason: 'mesmo nome no heap dump; dumps de instantes diferentes' }));
-        for (const l of h.links.filter((x) => x.threadAddress === ht[0].address)) links.push({ ...l, state: l.state === 'demonstrado' ? 'possível' : l.state, reason: 'elo do heap dump; ligação com esta amostra é por nome' });
-      } else if (ht.length > 1) links.push(link('possiblySameThread', t.name, `${h.label}: ${ht.length} threads homônimas`, 'não atribuível', { reason: 'nomes repetidos no heap dump; não é possível escolher' }));
+        links.push(link('possiblySameThread', t.name, `${h.label}: thread @${ht[0].address}`, 'possível', { reason: tr('mesmo nome no heap dump; dumps de instantes diferentes') }));
+        for (const l of h.links.filter((x) => x.threadAddress === ht[0].address)) links.push({ ...l, state: l.state === 'demonstrado' ? 'possível' : l.state, reason: tr('elo do heap dump; ligação com esta amostra é por nome') });
+      } else if (ht.length > 1) links.push(link('possiblySameThread', t.name, tr`${h.label}: ${ht.length} threads homônimas`, 'não atribuível', { reason: tr('nomes repetidos no heap dump; não é possível escolher') }));
     }
     return P.pThreadDetail(t, { row: threadRow(t, L), links, across });
   }
@@ -532,12 +544,12 @@ export function createApp({ dataDir = defaultDataDir(), log = () => {}, engine =
   }
 
   async function reviewFinding(caseId, findingId, { status, note = '' }, by = 'usuário') {
-    if (!FINDING_STATUS.includes(status)) fail('invalid_input', `status deve ser um de: ${FINDING_STATUS.join(', ')}`);
-    if (typeof note !== 'string' || note.length > 1000) fail('invalid_input', 'nota até 1000 caracteres');
+    if (!FINDING_STATUS.includes(status)) fail('invalid_input', tr`status deve ser um de: ${FINDING_STATUS.join(', ')}`);
+    if (typeof note !== 'string' || note.length > 1000) fail('invalid_input', tr('nota até 1000 caracteres'));
     const { m } = await loadModel(caseId);
     const f = m.findings.find((x) => x.id === findingId);
-    if (!f) fail('not_found', 'achado não encontrado');
-    if (status === 'confirmado' && !(f.links || []).some((l) => l.state === 'demonstrado' || l.state === 'corroborado')) fail('invalid_finding', '"confirmado" exige ao menos um elo demonstrado ou corroborado');
+    if (!f) fail('not_found', tr('achado não encontrado'));
+    if (status === 'confirmado' && !(f.links || []).some((l) => l.state === 'demonstrado' || l.state === 'corroborado')) fail('invalid_finding', tr('"confirmado" exige ao menos um elo demonstrado ou corroborado'));
     await mutateCase(caseId, (d) => {
       const own = d.findings.find((x) => x.id === findingId);
       if (own) { own.status = status; own.review = { by, note, at: new Date().toISOString() }; return; }
@@ -570,10 +582,10 @@ export function createApp({ dataDir = defaultDataDir(), log = () => {}, engine =
     if (findingId) {
       const { m } = await loadModel(caseId);
       const f = m.findings.find((x) => x.id === findingId);
-      if (!f) fail('not_found', 'achado não encontrado');
+      if (!f) fail('not_found', tr('achado não encontrado'));
       fc = { ...(f.focus || { view: 'findings' }), findingId };
     } else {
-      if (view && !VIEWS.includes(view)) fail('invalid_input', `view deve ser uma de: ${VIEWS.join(', ')}`);
+      if (view && !VIEWS.includes(view)) fail('invalid_input', tr`view deve ser uma de: ${VIEWS.join(', ')}`);
       fc = { view: view || 'overview', filter: typeof filter === 'string' ? filter.slice(0, 200) : undefined, selection: typeof selection === 'string' ? selection.slice(0, 300) : undefined, snapshotId: typeof snapshotId === 'string' ? snapshotId : undefined };
     }
     await setInstance(iid, { caseId, focus: { ...fc, at: Date.now() } });
@@ -594,7 +606,7 @@ export function createApp({ dataDir = defaultDataDir(), log = () => {}, engine =
 
   async function requestDiscard(caseId, { artifactId = null } = {}, by = 'agente') {
     const d = await readCase(caseId);
-    if (artifactId && !d.artifacts.some((a) => a.id === artifactId)) fail('not_found', 'artefato não encontrado');
+    if (artifactId && !d.artifacts.some((a) => a.id === artifactId)) fail('not_found', tr('artefato não encontrado'));
     const inv = await inventory(caseId, artifactId);
     const jobs = (await queue.list()).filter((j) => j.caseId === caseId && (!artifactId || j.artifactId === artifactId) && ['queued', 'running'].includes(j.state)).map((j) => j.id);
     const preview = {
@@ -605,7 +617,7 @@ export function createApp({ dataDir = defaultDataDir(), log = () => {}, engine =
     };
     await mutateCase(caseId, (doc) => { doc.pendingDiscards = [...(doc.pendingDiscards || []).filter((p) => !(p.target.kind === preview.target.kind && p.target.artifactId === preview.target.artifactId)), preview]; });
     await audit(caseDir(caseId), 'discard_preview', { by, target: preview.target.kind, artifactId, files: preview.fileCount, bytes: preview.totalBytes });
-    return { ...preview, sample: preview.sample.map((x) => maskText(x)), next: 'Prévia criada. A execução só acontece por clique de confirmação do usuário no canvas.' };
+    return { ...preview, sample: preview.sample.map((x) => maskText(x)), next: tr('Prévia criada. A execução só acontece por clique de confirmação do usuário no canvas.') };
   }
 
   async function cancelDiscard(caseId, previewId) {
@@ -616,7 +628,7 @@ export function createApp({ dataDir = defaultDataDir(), log = () => {}, engine =
   async function executeDiscard(caseId, previewId, by = 'usuário') {
     const d = await readCase(caseId);
     const p = (d.pendingDiscards || []).find((x) => x.id === previewId);
-    if (!p) fail('not_found', 'prévia de descarte não encontrada ou já executada');
+    if (!p) fail('not_found', tr('prévia de descarte não encontrada ou já executada'));
     if (p.target.kind === 'case') {
       await queue.cancelFor({ caseId });
       await queue.removeFor({ caseId });
@@ -637,7 +649,7 @@ export function createApp({ dataDir = defaultDataDir(), log = () => {}, engine =
       const prefix = `${aid}-`;
       doc.artifacts = doc.artifacts.filter((a) => a.id !== aid);
       doc.pendingDiscards = (doc.pendingDiscards || []).filter((x) => x.id !== previewId);
-      for (const f of doc.findings) if ((f.evidence || []).some((e) => e.snapshotId && e.snapshotId.startsWith(prefix))) f.stale = 'parte da evidência foi descartada';
+      for (const f of doc.findings) if ((f.evidence || []).some((e) => e.snapshotId && e.snapshotId.startsWith(prefix))) f.stale = tr('parte da evidência foi descartada');
     });
     await audit(caseDir(caseId), 'discard_artifact', { by, artifactId: aid, files: p.fileCount, bytes: p.totalBytes });
     return { discarded: 'artifact', artifactId: aid, files: p.fileCount, bytes: p.totalBytes };
@@ -654,18 +666,18 @@ export function createApp({ dataDir = defaultDataDir(), log = () => {}, engine =
       profile: ov.profile, artifacts: d.artifacts.map(P.pArtifact), samples: ov.samples, coverage: ov.coverage, findings,
     };
     const L = [];
-    const item = (x) => (typeof x === 'string' ? x : x.text);
-    L.push(`# Pacote de evidências — ${maskText(d.title)}`, '', `Gerado em ${pkg.generatedAt} pelo JVM Dump Analyzer. Valores mascarados; nomes de thread saneados.`, '');
-    L.push('## O que sabemos', ...ov.know.map((x) => `- ${item(x)}`), '', '## O que não sabemos', ...(ov.dontKnow.length ? ov.dontKnow.map((x) => `- ${item(x)}`) : ['- (nada registrado)']), '');
-    L.push('## O que estes artefatos não dizem', ...(ov.cannot.length ? ov.cannot.map((x) => `- ${item(x)}`) : ['- (nada registrado)']), '', '## Próximo passo', ...ov.next.map((x) => `- ${item(x)}`), '');
-    L.push('## Artefatos', '| ID | Tipo | Tamanho | Estado |', '|---|---|---|---|', ...d.artifacts.map((a) => `| ${a.id} | ${ADAPTERS[a.type]?.label || a.type} | ${fmtBytes(a.size)} | ${a.status} |`), '');
-    L.push('## Achados');
+    const item = (x) => (typeof x === 'string' || x instanceof String ? x : x.text);
+    L.push(tr`# Pacote de evidências — ${maskText(d.title)}`, '', tr`Gerado em ${pkg.generatedAt} pelo JVM Dump Analyzer. Valores mascarados; nomes de thread saneados.`, '');
+    L.push(tr('## O que sabemos'), ...ov.know.map((x) => `- ${item(x)}`), '', tr('## O que não sabemos'), ...(ov.dontKnow.length ? ov.dontKnow.map((x) => `- ${item(x)}`) : [tr('- (nada registrado)')]), '');
+    L.push(tr('## O que estes artefatos não dizem'), ...(ov.cannot.length ? ov.cannot.map((x) => `- ${item(x)}`) : [tr('- (nada registrado)')]), '', tr('## Próximo passo'), ...ov.next.map((x) => `- ${item(x)}`), '');
+    L.push(tr('## Artefatos'), tr('| ID | Tipo | Tamanho | Estado |'), '|---|---|---|---|', ...d.artifacts.map((a) => `| ${a.id} | ${ADAPTERS[a.type]?.label || a.type} | ${fmtBytes(a.size)} | ${a.status} |`), '');
+    L.push(tr('## Achados'));
     for (const f of findings) {
-      L.push('', `### [${f.status}] ${f.claim}`, `- Autor: ${f.author}`);
-      if (f.links.length) L.push(`- Elos: ${f.links.map((l) => `${l.from} —${l.label}→ ${l.to} (${l.state})`).join('; ')}`);
-      L.push(`- Evidências: ${f.evidence.map((e) => `${e.kind}:${e.ref}${e.note ? ` (${e.note})` : ''}`).join('; ')}`);
-      if (f.searchedNotFound.length) L.push(`- Procurado e não encontrado: ${f.searchedNotFound.join('; ')}`);
-      L.push(`- O que mostraria que está errado: ${f.falsifier}`, `- Limites: ${f.limits.join('; ')}`, `- Próximo passo: ${f.nextStep}`);
+      L.push('', `### [${tr(f.status)}] ${f.claim}`, tr`- Autor: ${f.author}`);
+      if (f.links.length) L.push(tr`- Elos: ${f.links.map((l) => `${l.from} —${l.label}→ ${l.to} (${tr(l.state)})`).join('; ')}`);
+      L.push(tr`- Evidências: ${f.evidence.map((e) => `${e.kind}:${e.ref}${e.note ? ` (${e.note})` : ''}`).join('; ')}`);
+      if (f.searchedNotFound.length) L.push(tr`- Procurado e não encontrado: ${f.searchedNotFound.join('; ')}`);
+      L.push(tr`- O que mostraria que está errado: ${f.falsifier}`, tr`- Limites: ${f.limits.join('; ')}`, tr`- Próximo passo: ${f.nextStep}`);
     }
     const md = L.join('\n') + '\n';
     const stamp = new Date().toISOString().replace(/[:.]/g, '-');
@@ -676,7 +688,7 @@ export function createApp({ dataDir = defaultDataDir(), log = () => {}, engine =
     await fsp.writeFile(mdPath, md, 'utf8');
     await fsp.writeFile(jsonPath, JSON.stringify(pkg, null, 2), 'utf8');
     await audit(caseDir(caseId), 'export', { by, findings: findings.length });
-    return { markdownPath: mdPath, jsonPath, markdown: md.length > 30000 ? md.slice(0, 30000) + '\n…(truncado; leia o arquivo)\n' : md, findings: findings.length };
+    return { markdownPath: mdPath, jsonPath, markdown: md.length > 30000 ? md.slice(0, 30000) + '\n' + tr('…(truncado; leia o arquivo)') + '\n' : md, findings: findings.length };
   }
 
   // ---------- reveal (UI only, never persisted, never to the agent) ----------
@@ -686,7 +698,7 @@ export function createApp({ dataDir = defaultDataDir(), log = () => {}, engine =
       const t = s.threads.find((x) => x.id === threadId);
       if (t) { await audit(caseDir(caseId), 'reveal', { by: 'usuário', kind: 'thread' }); return { name: t.name, frames: t.frames.map((f) => f.text) }; }
     }
-    fail('not_found', 'thread não encontrada');
+    fail('not_found', tr('thread não encontrada'));
   }
 
   // ---------- data for the UI views (masked) ----------

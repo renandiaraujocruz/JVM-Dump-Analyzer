@@ -7,16 +7,17 @@ import { compareNmt } from './gclog-nmt.mjs';
 import { runRules, fmtBytes } from './rules.mjs';
 import { suggestProfiles, classify } from './profiles.mjs';
 import { ADAPTERS } from './detect.mjs';
+import { tr, src } from '../i18n/server.mjs';
 
 const CAP_TEXT = {
-  ownableSynchronizers: 'detentoras de locks java.util.concurrent (ReentrantLock etc.)',
-  cpu: 'tempo de CPU por thread',
-  allocation: 'bytes alocados por thread',
-  heap: 'conteúdo do heap (o que ocupa memória e quem retém)',
+  ownableSynchronizers: tr('detentoras de locks java.util.concurrent (ReentrantLock etc.)'),
+  cpu: tr('tempo de CPU por thread'),
+  allocation: tr('bytes alocados por thread'),
+  heap: tr('conteúdo do heap (o que ocupa memória e quem retém)'),
   virtualThreads: 'virtual threads',
-  monitors: 'monitores e esperas',
-  retained: 'memória retida (o que seria liberado se o objeto sumisse)',
-  nativeMemory: 'memória nativa por categoria',
+  monitors: tr('monitores e esperas'),
+  retained: tr('memória retida (o que seria liberado se o objeto sumisse)'),
+  nativeMemory: tr('memória nativa por categoria'),
 };
 
 function sampleOrder(a, b) {
@@ -46,7 +47,7 @@ export function crossCompare(samples, { by = 'key', frames = 3 } = {}) {
       repeated.push({
         key: k, name: t0.name, state: t0.state, frames: t0.frames.slice(0, frames).map((f) => f.raw),
         samples: seq.length, refs: usable.map((s) => s.id), threadIds: seq.map((t) => t.id),
-        spanText: t1 && t2 ? `${t1} → ${t2}` : `${seq.length} amostras (sem horário)`,
+        spanText: t1 && t2 ? `${t1} → ${t2}` : tr`${seq.length} amostras (sem horário)`,
       });
     }
   }
@@ -94,7 +95,7 @@ export function buildMatrix(samples, limit = 400) {
 
 /** Flame graph data. mode 'top-down' starts at the thread entry point; 'bottom-up' at the executing frame. */
 export function buildFlame(threads, { mode = 'top-down', maxDepth = 80, includeIdle = false } = {}) {
-  const root = { name: 'todas as threads', value: 0, children: new Map() };
+  const root = { name: tr('todas as threads'), value: 0, children: new Map() };
   for (const t of threads) {
     if (t.internal || (!includeIdle && t.idle)) continue;
     const fr = mode === 'top-down' ? [...t.frames].reverse() : t.frames;
@@ -200,35 +201,35 @@ export function buildOverview(m) {
   const next = [];
   const totalThreads = m.samples.reduce((n, s) => n + s.threads.length, 0);
   if (m.samples.length) {
-    know.push(`${m.samples.length} amostra(s) de threads, ${totalThreads} threads no total (${m.samples.map((s) => s.threads.length).join(' / ')} por amostra).`);
+    know.push(tr`${m.samples.length} amostra(s) de threads, ${totalThreads} threads no total (${m.samples.map((s) => s.threads.length).join(' / ')} por amostra).`);
   }
-  for (const h of m.histograms) know.push(`Histograma "${h.label}": ${h.rows.length} classes, ${fmtBytes(h.total.bytes)} rasos.`);
-  for (const h of m.heaps) if (h.summary) know.push(`Heap "${h.label}": ${fmtBytes(h.summary.usedBytes)} em ${h.summary.objects ?? '?'} objetos${h.summary.retainedAvailable ? '' : ' (sem retido)'}.`);
+  for (const h of m.histograms) know.push(tr`Histograma "${h.label}": ${h.rows.length} classes, ${fmtBytes(h.total.bytes)} rasos.`);
+  for (const h of m.heaps) if (h.summary) know.push(tr`Heap "${h.label}": ${fmtBytes(h.summary.usedBytes)} em ${h.summary.objects ?? '?'} objetos${h.summary.retainedAvailable ? '' : tr(' (sem retido)')}.`);
   const active = m.findings.filter((f) => f.status !== 'descartado');
   for (const f of active.filter((x) => x.status === 'observação' || x.status === 'confirmado').slice(0, 8)) know.push({ text: f.claim, findingId: f.id });
   const pushOnce = (list, max, text, findingId) => {
-    const prev = list.find((x) => x.text === text || x.base === text);
-    if (prev) { prev.n = (prev.n || 1) + 1; prev.base = text; prev.text = `${text} (${prev.n} ocorrências)`; return; }
+    const prev = list.find((x) => src(x.text) === src(text) || src(x.base) === src(text));
+    if (prev) { prev.n = (prev.n || 1) + 1; prev.base = text; prev.text = tr`${text} (${prev.n} ocorrências)`; return; }
     if (list.length < max) list.push({ text, findingId });
   };
-  for (const f of active.filter((x) => x.status === 'hipótese')) pushOnce(dontKnow, 6, `Hipótese a verificar: ${f.claim}`, f.id);
-  for (const f of active) for (const s of f.searchedNotFound || []) pushOnce(dontKnow, 12, `Procurado e não encontrado: ${s}`, f.id);
+  for (const f of active.filter((x) => x.status === 'hipótese')) pushOnce(dontKnow, 6, tr`Hipótese a verificar: ${f.claim}`, f.id);
+  for (const f of active) for (const s of f.searchedNotFound || []) pushOnce(dontKnow, 12, tr`Procurado e não encontrado: ${s}`, f.id);
   for (const x of dontKnow) { delete x.base; delete x.n; }
   const seen = new Set();
   for (const c of m.coverage) {
     if (c.adapterStatus !== 'supported' && c.adapterReason && !seen.has(c.adapterReason)) { seen.add(c.adapterReason); cannot.push(`${c.typeLabel}: ${c.adapterReason}`); }
     for (const [cap, v] of Object.entries(c.capabilities)) {
-      if (v === 'unavailable' && CAP_TEXT[cap] && !seen.has(cap)) { seen.add(cap); cannot.push(`Nenhum artefato informa ${CAP_TEXT[cap]}.`); }
+      if (v === 'unavailable' && CAP_TEXT[cap] && !seen.has(cap)) { seen.add(cap); cannot.push(tr`Nenhum artefato informa ${CAP_TEXT[cap]}.`); }
     }
     for (const w of c.warnings) if (!seen.has(w.code)) { seen.add(w.code); cannot.push(w.text); }
   }
   // Capabilities supported by some artifact are not "impossible": drop those lines.
   const anySupported = new Set(m.coverage.flatMap((c) => Object.entries(c.capabilities).filter(([, v]) => v !== 'unavailable').map(([k]) => k)));
-  const cannotF = cannot.filter((t) => !Object.entries(CAP_TEXT).some(([k, v]) => anySupported.has(k) && t === `Nenhum artefato informa ${v}.`));
-  if (m.samples.length === 1) next.push('Colete mais 2 amostras com 5–10 s de intervalo para separar espera momentânea de travamento (stack repetida, ΔCPU).');
-  if (m.samples.length && !m.heaps.length && !m.histograms.length) next.push('Se a suspeita é memória, anexe um histograma (jmap -histo / jcmd GC.class_histogram) ou um heap dump.');
+  const cannotF = cannot.filter((t) => !Object.entries(CAP_TEXT).some(([k, v]) => anySupported.has(k) && src(t) === src(tr`Nenhum artefato informa ${v}.`)));
+  if (m.samples.length === 1) next.push(tr('Colete mais 2 amostras com 5–10 s de intervalo para separar espera momentânea de travamento (stack repetida, ΔCPU).'));
+  if (m.samples.length && !m.heaps.length && !m.histograms.length) next.push(tr('Se a suspeita é memória, anexe um histograma (jmap -histo / jcmd GC.class_histogram) ou um heap dump.'));
   for (const f of active.slice(0, 4)) next.push({ text: f.nextStep, findingId: f.id });
-  if (!m.samples.length && !m.heaps.length && !m.histograms.length) next.push('Anexe um thread dump, javacore, histograma ou heap dump para começar.');
+  if (!m.samples.length && !m.heaps.length && !m.histograms.length) next.push(tr('Anexe um thread dump, javacore, histograma ou heap dump para começar.'));
   return { know, dontKnow, cannot: cannotF, next: next.slice(0, 8), counts: { samples: m.samples.length, threads: totalThreads, findings: active.length, hypotheses: active.filter((f) => f.status === 'hipótese').length } };
 }
 
