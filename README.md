@@ -1,24 +1,28 @@
 # JVM Dump Analyzer (canvas)
 
-Canvas do Copilot para analisar artefatos de JVMs HotSpot e OpenJ9: thread dumps (jstack, jcmd, kill -3), javacores, histogramas de classes, GC log, NMT, JSON do `Thread.dump_to_file` e heap dumps (HPROF e PHD).
-O usuário ou o agente anexam os arquivos; a análise roda localmente e os resultados ficam guardados por caso.
-As vistas foram pensadas para que o usuário chegue, **só pelo canvas**, ao mesmo entendimento que o agente.
+**English** · [Português](README.pt-BR.md)
 
-Funciona sozinho e não depende da skill `spec-council`. O pacote de evidências exportado pode ser entregue a ela.
+A Copilot canvas for analyzing artifacts from HotSpot and OpenJ9 JVMs: thread dumps (jstack, jcmd, kill -3), javacores, class histograms, GC logs, NMT, `Thread.dump_to_file` JSON and heap dumps (HPROF and PHD).
+You or the agent attach the files; the analysis runs locally and the results are kept per case.
+The views are designed so that you can reach the same understanding as the agent **from the canvas alone**.
 
-## Onde fica
+It works on its own and doesn't depend on the `spec-council` skill. The exported evidence package can be handed to it.
 
-| Item | Local |
+The interface is available in English and Portuguese (see [Languages](#languages-i18n)).
+
+## Where things live
+
+| Item | Location |
 |---|---|
-| Extensão | `<copilot-home>/extensions/jvm-dump-analyzer/` (`<copilot-home>` = `COPILOT_HOME` ou `~/.copilot`) |
-| Dados privados | `<copilot-home>/extension-data/jvm-dump-analyzer/` (casos, resultados, fila, painéis, registro) |
-| Originais anexados por caminho | onde já estão; são lidos sem alteração e nada é gravado ao lado deles |
+| Extension | `<copilot-home>/extensions/jvm-dump-analyzer/` (`<copilot-home>` = `COPILOT_HOME` or `~/.copilot`) |
+| Private data | `<copilot-home>/extension-data/jvm-dump-analyzer/` (cases, results, queue, panels, log) |
+| Originals attached by path | where they already are; they are read without changes and nothing is written next to them |
 
-A extensão só inicia quando o canvas é aberto pela primeira vez ou quando uma de suas ações é chamada (`extension.json`).
+The extension only starts when the canvas is opened for the first time or when one of its actions is called (`extension.json`).
 
-## Instalação
+## Installation
 
-Clone o repositório na pasta de extensões do Copilot e recarregue as extensões (ou reinicie o Copilot):
+Clone the repository into the Copilot extensions folder and reload the extensions (or restart Copilot):
 
 ```powershell
 git clone https://github.com/renandiaraujocruz/JVM-Dump-Analyzer "$env:USERPROFILE\.copilot\extensions\jvm-dump-analyzer"   # Windows
@@ -27,97 +31,116 @@ git clone https://github.com/renandiaraujocruz/JVM-Dump-Analyzer "$env:USERPROFI
 git clone https://github.com/renandiaraujocruz/JVM-Dump-Analyzer ~/.copilot/extensions/jvm-dump-analyzer               # Linux / macOS
 ```
 
-Se `COPILOT_HOME` estiver definido, use `$COPILOT_HOME/extensions/jvm-dump-analyzer`. Não há dependências para instalar: o runtime do Copilot fornece o SDK. A análise profunda usa Docker ou, para PHD, um jdmpview local configurado pelo usuário. Para atualizar, rode `git pull` na mesma pasta.
+If `COPILOT_HOME` is set, use `$COPILOT_HOME/extensions/jvm-dump-analyzer`. There are no dependencies to install: the Copilot runtime provides the SDK. Deep analysis uses Docker or, for PHD, a local jdmpview configured by the user. To update, run `git pull` in the same folder.
 
-## Fluxo na interface
+## Workflow in the interface
 
-1. **Artefatos**: arraste os arquivos ou informe um caminho dentro de uma pasta permitida. Os formatos de texto são triados na hora; heap dumps têm o botão **Aprofundar**.
-2. **Visão geral**: o que sabemos, o que não sabemos, o que estes artefatos não dizem e o próximo passo. Mostra também amostras, cobertura e perfil de plataforma (JBoss EAP, WebSphere, Spring Boot ou genérico).
-3. **Threads**: filtros, ordenação, busca dentro das stacks e agrupamento por stack. O detalhe da thread traz os frames, os locks, os elos e a mesma thread nas outras amostras.
-4. **Locks**: grafo e tabela. Separa o deadlock declarado pela JVM do ciclo inferido.
-5. **Memória**: classes (com Δ entre histogramas), dominadores e **da memória ao código** (objeto → frame → thread, com elo tipado).
-6. **Achados**: todos seguem o mesmo contrato de evidência. Têm revisão, **Ver evidência** e exportação.
+1. **Artifacts**: drag the files in or enter a path inside an allowed folder. Text formats are triaged right away; heap dumps have a **Deep analysis** button.
+2. **Overview**: what we know, what we don't know, what these artifacts don't tell, and the next step. It also shows samples, coverage and the platform profile (JBoss EAP, WebSphere, Spring Boot or generic).
+3. **Threads**: filters, sorting, search inside stacks and grouping by stack. The thread detail shows the frames, locks, links and the same thread in the other samples.
+4. **Locks**: graph and table. Separates the deadlock declared by the JVM from the inferred cycle.
+5. **Memory**: classes (with Δ between histograms), dominators and **memory to code** (object → frame → thread, with a typed link).
+6. **Findings**: all of them follow the same evidence contract. They can be reviewed, opened with **See evidence** and exported.
 
-Vistas extras:
-- **Matriz thread × amostra**
-- **Flame graph** (top-down e bottom-up)
-- **Heap vs. nativo**: números-chave por fonte (heap dump, histograma, thread dump, GC log, NMT, javacore), heap em uso × comprometido × limite, composição do NMT, leituras cruzadas, variação entre coletas NMT, pausas de GC e o que os artefatos do caso não medem, com os comandos de coleta. Coletas NMT são ordenadas pela data de modificação do arquivo. GC log: log unificado do JDK 9+ (`-Xlog:gc`, inclusive G1 com várias causas entre parênteses); NMT: `summary` e `summary.diff`.
-- **Configurações** (pastas permitidas, Xmx do MAT, limite de upload, saúde do ambiente, casos e registro)
+Extra views:
+- **Thread × sample matrix**
+- **Flame graph** (top-down and bottom-up)
+- **Heap vs. native**: key figures per source (heap dump, histogram, thread dump, GC log, NMT, javacore), heap in use × committed × limit, NMT breakdown, cross-checks, change between NMT collections, GC pauses and what the case's artifacts don't measure, with the commands to collect them. NMT collections are ordered by the file's modification date. GC log: JDK 9+ unified logging (`-Xlog:gc`, including G1 with several causes in parentheses); NMT: `summary` and `summary.diff`.
+- **Settings** (allowed folders, MAT Xmx, upload limit, language, environment health, cases and log)
 
-Todo campo tem um ⓘ. Passar o mouse mostra o resumo; clicar mostra o detalhe (o que é, como ler, valor esperado, armadilha, fonte e o que o dado **não** prova). Os textos ficam em `ui/help.pt-BR.json`.
+Every field has an ⓘ. Hovering shows a summary; clicking shows the detail (what it is, how to read it, expected value, pitfall, source, and what the data does **not** prove). The texts live in `ui/help.en.json` and `ui/help.pt-BR.json`.
 
-Tabelas, grafo de locks, matriz, flame graph, gráfico de GC e blocos de texto têm o botão **⤢ Expandir**, que abre o painel em tela cheia. Para fechar, use **Fechar** ou Esc. O painel continua expandido depois de ordenar ou filtrar.
+Tables, the lock graph, the matrix, the flame graph, the GC chart and text blocks have an **⤢ Expand** button that opens the panel full screen. To close it, use **Close** or Esc. The panel stays expanded after sorting or filtering.
 
-Em painéis estreitos, as setas nas extremidades percorrem o menu horizontal. Os detalhes de threads sobrepõem parte da vista, sem bloquear a seleção de outras linhas na faixa restante. Buscas mantêm o foco e a posição do cursor nas atualizações.
+Threads, locks, objects and classes mentioned in one view link to the view that explains them: a lock address opens it in **Locks**, a heap object opens it in **Memory** (filling in **Search the heap**), a class filters the class table, and a thread opens its detail. Heap dump threads are matched to thread samples by name only; when the name isn't in the sample, the canvas says so instead of opening another thread.
 
-- **Grafo de locks:** zoom −/+, legenda clicável e limite de 80, 200, 500 ou todos os nós de cada tipo. Ciclos e locks disputados têm prioridade; os totais informam threads, locks e conexões ocultos por filtro ou corte. O limite pode esconder evidências: selecione **todos** e reative a legenda para uma visão sem cortes. A tabela tem filtros independentes por coluna, combinados antes da paginação.
-- **Matriz:** busca por thread/frame, filtro de pool e mesma stack, legenda de estados clicável, zoom e limite de 100, 400, 1000 ou todas as threads. Os filtros são aplicados ao conjunto completo, antes do corte visual.
-- **Flame graph:** largura selecionável com rolagem horizontal, botão **Pilha pai**, caminho clicável de ancestrais e reset completo. A largura conta threads, não tempo de CPU.
-- **Contêiner:** memória em bytes também aparece em unidades legíveis, preservando o valor original e marcadores de ausência de limite.
+The columns of every table can be resized: drag the right edge of the header, or focus the handle and use ←/→ (16 px per press). Double-clicking the handle restores the automatic widths. Widths are kept per view and table while the canvas is open, including after paging, filtering or switching views. Tables are paginated with page numbers; changing pages in the heap tables reloads only that table, so the window doesn't jump.
 
-O tema segue o do VS Code (claro, escuro ou alto contraste), por isso não há botão de tema.
+In narrow panels, the arrows at the ends scroll the horizontal menu. Thread details cover part of the view without blocking the selection of other rows in the remaining strip. Searches keep focus and cursor position across updates.
 
-### Perguntas e respostas guiadas
+- **Lock graph:** −/+ zoom, clickable legend and a limit of 80, 200, 500 or all nodes of each type. Cycles and contended locks come first; the totals report threads, locks and connections hidden by filters or the cutoff. The limit can hide evidence: select **all** and turn the legend back on for an uncut view. The table has independent per-column filters, combined before pagination.
+- **Matrix:** thread/frame search, pool and same-stack filters, clickable state legend, zoom and a limit of 100, 400, 1000 or all threads. Filters apply to the whole set, before the visual cutoff.
+- **Flame graph:** selectable width with horizontal scrolling, a **Parent stack** button, a clickable path of ancestors and a full reset. Width counts threads, not CPU time.
+- **Container:** memory in bytes is also shown in readable units, keeping the original value and no-limit markers.
 
-Use **Perguntar ao agente** no canto inferior do canvas. O botão envia sua pergunta à conversa que abriu o painel, via `session.send` do Copilot SDK. Há aviso de consumo de modelo antes do envio. O contexto automático contém apenas IDs de caso, painel, vista, amostra e seleção — não HTML, capturas de tela, valores revelados ou configurações. A pergunta passa pelo mascaramento; ainda assim, não cole segredos.
+The theme follows VS Code (light, dark or high contrast), so there is no theme switch.
 
-O agente responde pela ação **`present_answer`**, com `caseId`, `questionId`, `answer` e `steps`. Cada etapa informa `view`, `target`, `text` e, quando necessário, `ref`, `snapshotId`, `frameIndex` (a partir de zero) ou `expand`. Os alvos são semânticos: grafo/tabela de locks, tabela de threads, matriz, flame graph, resumo de memória, limites do contêiner, thread, lock, achado ou frame. `panel` usa o título exato de um painel; `control` usa o rótulo acessível exato. Não são aceitos seletores CSS ou scripts.
+### Languages (i18n)
 
-O canvas navega, rola até o alvo e desenha um destaque sem bloquear os cliques. O guia começa na primeira etapa, **pausado**. Use **Anterior/Próxima**, **Reproduzir**, **Pausar**, **Retomar etapa** e **Parar guia**. A reprodução espera `durationMs` por etapa (padrão 7 s; 2–60 s), pausa ao ocultar o canvas ou explorar a vista e termina na última etapa. Alvos indisponíveis geram aviso e pausa. Respostas sem percurso usam `steps: []`.
+The canvas and the server's texts (rule findings, overview, notes, errors and replies to the agent) are available in **English (en)** and **Portuguese (pt-BR)**. By default the language follows VS Code; languages without a translation fall back to English. **Settings → Language** pins a language; the choice also applies to what the agent receives.
 
-A última pergunta e apresentação de cada caso/painel ficam em `extension-data/jvm-dump-analyzer/cases/<caseId>/assistance/<instanceId>.json`, com escrita atômica e bloqueio. Uma nova pergunta substitui a anterior naquele caso/painel; respostas correlacionadas a perguntas antigas ou de outro painel são rejeitadas. Reabrir o painel conserva a resposta e reinicia a apresentação pausada, sem reiniciar automaticamente o percurso. Descartar o caso também remove suas perguntas e respostas, dentro da prévia e confirmação existentes. Esta integração usa somente o contrato do Copilot SDK; um navegador avulso sem sessão conectada informa erro, sem fingir que enviou.
+How it works:
+- The translation key is the Portuguese text itself (gettext style), since Portuguese is the project's source language; values go in as `{0}`, `{1}`. In the canvas: `_t('Texto')` or ``_t`Texto com ${valor}` ``. On the server: `tr` with the same syntax (`i18n/server.mjs`).
+- On the server, `tr` creates messages that are only turned into text when a response is sent, in each request's language (`X-JDA-Locale` header). That way the case model, which is cached, serves both languages, and findings show up translated even for old cases.
+- Files written to disk are always in pt-BR. When analysis results are read back, known fixed phrases become translatable again.
+- Catalogs: `i18n/en.json` (interface and server) and `ui/help.<language>.json` (ⓘ help).
+- Thread names, frames, classes and the dumps' own content are never translated.
 
-## Ações do agente
+To add a language: add its code to `LOCALES`, `LOCALE_NAMES` and `normalizeLocale` (`i18n/core.mjs`), create `i18n/<code>.json` with the same keys as `en.json`, create `ui/help.<code>.json`, and allow both files in the `STATIC`/`I18N_STATIC` lists in `app/http.mjs`. A key without a translation falls back to Portuguese.
 
-| Ação | O que faz |
+### Guided questions and answers
+
+Use **Ask the agent** at the bottom of the canvas. The button sends your question to the conversation that opened the panel, through the Copilot SDK's `session.send`. You are warned about model usage before sending. The automatic context only contains the IDs of the case, panel, view, sample and selection — no HTML, screenshots, revealed values or settings. The question goes through masking; even so, don't paste secrets.
+
+The agent replies with the **`present_answer`** action, with `caseId`, `questionId`, `answer` and `steps`. Each step gives `view`, `target`, `text` and, when needed, `ref`, `snapshotId`, `frameIndex` (zero-based) or `expand`. Targets are semantic: lock graph/table, thread table, matrix, flame graph, memory summary, container limits, thread, lock, finding or frame. `panel` uses a panel's exact title; `control` uses the exact accessible label. CSS selectors and scripts are not accepted.
+
+The canvas navigates, scrolls to the target and draws a highlight without blocking clicks. The guide starts at the first step, **paused**. Use **Previous/Next**, **Play**, **Pause**, **Resume step** and **Stop guide**. Playback waits `durationMs` per step (7 s by default; 2–60 s), pauses when the canvas is hidden or you explore the view, and ends at the last step. Unavailable targets show a warning and pause. Answers without a walk-through use `steps: []`.
+
+The last question and presentation for each case/panel are stored in `extension-data/jvm-dump-analyzer/cases/<caseId>/assistance/<instanceId>.json`, with atomic writes and locking. A new question replaces the previous one for that case/panel; answers tied to old questions or another panel are rejected. Reopening the panel keeps the answer and restarts the presentation paused, without automatically replaying the walk-through. Discarding the case also removes its questions and answers, within the existing preview and confirmation. This integration only uses the Copilot SDK contract; a standalone browser without a connected session reports an error instead of pretending it sent the question.
+
+## Agent actions
+
+| Action | What it does |
 |---|---|
-| `create_case` | Cria um caso |
-| `list_cases` | Lista os casos |
-| `add_artifact` | Anexa um arquivo por caminho, somente dentro das pastas permitidas pelo usuário |
-| `analyze` | `triagem` (imediata) ou `aprofundar` (MAT) |
-| `get_status` | Estado dos artefatos e jobs do caso |
-| `get_overview` | Visão geral do caso |
-| `query` | Consultas: `threads`, `stacks`, `locks`, `classes`, `findings`, `links`, `dominators`, `objects`, `paths`, `native` (heap vs. memória nativa, mesmo conteúdo da vista) |
-| `get_thread` | Detalhe de uma thread |
-| `focus` | Leva o painel do usuário à evidência |
-| `present_answer` | Mostra uma resposta e um percurso de destaques pausado; permite navegação visual guiada |
-| `add_finding` | Registra um achado; exige `claim`, `status`, `links`, `evidence`, `searchedNotFound`, `falsifier`, `limits` e `nextStep` |
-| `request_discard` | Cria **só a prévia** do descarte |
-| `export_evidence` | Gera Markdown + JSON mascarado |
-| `configure` | Título, descrição, perfil e capacidade de pools |
+| `create_case` | Creates a case |
+| `list_cases` | Lists the cases |
+| `add_artifact` | Attaches a file by path, only inside the folders the user allowed |
+| `analyze` | `triagem` (immediate triage) or `aprofundar` (deep analysis with MAT) |
+| `get_status` | State of the case's artifacts and jobs |
+| `get_overview` | The case overview |
+| `query` | Queries: `threads`, `stacks`, `locks`, `classes`, `findings`, `links`, `dominators`, `objects`, `paths`, `native` (heap vs. native memory, same content as the view) |
+| `get_thread` | Detail of one thread |
+| `focus` | Takes the user's panel to the evidence |
+| `present_answer` | Shows an answer and a paused walk-through of highlights; enables guided visual navigation |
+| `add_finding` | Records a finding; requires `claim`, `status`, `links`, `evidence`, `searchedNotFound`, `falsifier`, `limits` and `nextStep` |
+| `request_discard` | Creates **only the preview** of a discard |
+| `export_evidence` | Produces masked Markdown + JSON |
+| `configure` | Title, description, profile and pool capacity |
 
-Pelas ações, o agente recebe apenas metadados por allowlist:
-- **recebe:** classes, contagens, bytes, estados, frames de método e nomes de thread saneados e mascarados;
-- **nunca recebe:** literais de String, propriedades de sistema, ENVINFO, caminhos de arquivo nem texto bruto dos dumps.
+The action parameter values (`triagem`, `aprofundar`, and finding statuses such as `observação`, `hipótese`, `confirmado`, `descartado`) are identifiers and stay the same in every language.
 
-**Revelar** valores sem máscara só funciona no navegador. O resultado não é salvo e fica registrado no log do caso.
+Through the actions, the agent only receives allowlisted metadata:
+- **receives:** classes, counts, bytes, states, method frames and sanitized, masked thread names;
+- **never receives:** String literals, system properties, ENVINFO, file paths or raw dump text.
 
-## Segurança e limites conhecidos
+**Revealing** unmasked values only works in the browser. The result is not saved and is recorded in the case log.
 
-- **Servidor e credencial:** o servidor HTTP escuta só em `127.0.0.1`, em porta efêmera. A URL não carrega credencial: a página inicial define um cookie `HttpOnly; SameSite=Strict` com o token do processo. Toda chamada `/api` exige esse cookie, toda mutação exige `Origin` igual e cabeçalhos `Host` estranhos são recusados.
-- **Ações destrutivas:** descartar e revelar exigem um nonce de uso único, obtido pela própria página.
-- **Modelo de ameaça:** a proteção é contra páginas web e outros sites. Um processo local do mesmo usuário consegue ler os dados em disco e falar com o servidor. Este produto **não** promete que "nada sai da máquina": o que o agente recebe vai para o modelo que você usa no Copilot.
-- **Descarte:** prévia, depois clique de confirmação na interface, depois execução no servidor. Só remove o que o produto criou; originais referenciados por caminho ficam.
-- **Escrita em disco:** atômica, com marcador de formato e versão. Arquivo corrompido gera erro e nunca é sobrescrito.
+## Security and known limits
 
-## Motor de heap (Eclipse MAT via Docker)
+- **Server and credentials:** the HTTP server only listens on `127.0.0.1`, on an ephemeral port. The URL carries no credential: the start page sets an `HttpOnly; SameSite=Strict` cookie with the process token. Every `/api` call requires that cookie, every mutation requires a matching `Origin`, and unexpected `Host` headers are refused.
+- **Destructive actions:** discard and reveal require a single-use nonce obtained by the page itself.
+- **Threat model:** the protection is against web pages and other sites. A local process running as the same user can read the data on disk and talk to the server. This product does **not** promise that "nothing leaves the machine": what the agent receives goes to the model you use in Copilot.
+- **Discard:** preview, then a confirmation click in the interface, then execution on the server. It only removes what the product created; originals referenced by path stay.
+- **Disk writes:** atomic, with a format and version marker. A corrupted file produces an error and is never overwritten.
 
-Por padrão, a análise profunda usa um contêiner: MAT 1.17 para HPROF e jdmpview para PHD. O contêiner monta o dump só para leitura e trabalha na pasta privada do caso. Antes de começar, o preflight mede disco, memória do Docker e RAM; fora do orçamento, o job não inicia e a interface mostra os números.
+## Heap engine (Eclipse MAT via Docker)
 
-A imagem é construída automaticamente na primeira análise profunda, a partir de `heap/docker/`. Base: `ibm-semeru-runtimes:open-21-jdk`. O build baixa o MAT 1.17.0 de `download.eclipse.org` e confere o sha256 fixado; só ele usa a rede. A tag é `jda-mat:1.17-<hash dos arquivos do contexto>`, de modo que editar um script gera uma imagem nova. Os jobs rodam com `--network none`. A imagem atende apenas amd64.
+By default, deep analysis uses a container: MAT 1.17 for HPROF and jdmpview for PHD. The container mounts the dump read-only and works in the case's private folder. Before starting, the preflight measures disk, Docker memory and RAM; if they are over budget, the job doesn't start and the interface shows the figures.
 
-Conteúdo de `heap/docker/`:
-- `run-mat.sh`: abre o HPROF uma vez com o relatório Spec `jda.xml` (histograma, dominadores, threads, suspeitos) e grava `report.zip` e `heap.threads`. Em seguida faz uma consulta OQL dos objetos locais de cada frame, reaproveitando os índices, e grava `locals.csv`. Os índices do MAT ficam em `/out/work`, dentro da pasta do caso.
-- `run-phd.sh` + `phd.cmds`: `jdmpview` com `info class`, que gera `phd-info.txt`.
-- Protocolo com a extensão: `JDA-PHASE`, `JDA-WARN` e `JDA-DONE` no stdout. Saída 137 ou `OutOfMemoryError` é tratada como falta de memória.
+The image is built automatically on the first deep analysis, from `heap/docker/`. Base: `ibm-semeru-runtimes:open-21-jdk`. The build downloads MAT 1.17.0 from `download.eclipse.org` and checks its pinned sha256; only the build uses the network. The tag is `jda-mat:1.17-<hash of the context files>`, so editing a script produces a new image. Jobs run with `--network none`. The image only supports amd64.
 
-Se o Docker não estiver disponível, **Aprofundar** responde com o motivo para HPROF e para PHD sem jdmpview local. O estado também aparece em **Configurações → Saúde do ambiente**. A triagem de texto funciona sem Docker.
+Contents of `heap/docker/`:
+- `run-mat.sh`: opens the HPROF once with the `jda.xml` Spec report (histogram, dominators, threads, suspects) and writes `report.zip` and `heap.threads`. It then runs an OQL query for the local objects of each frame, reusing the indexes, and writes `locals.csv`. MAT's indexes live in `/out/work`, inside the case folder.
+- `run-phd.sh` + `phd.cmds`: `jdmpview` with `info class`, which produces `phd-info.txt`.
+- Protocol with the extension: `JDA-PHASE`, `JDA-WARN` and `JDA-DONE` on stdout. Exit code 137 or `OutOfMemoryError` is treated as running out of memory.
 
-Para PHD, o usuário também pode configurar em **Configurações → Motor de heap** o caminho absoluto de um `jdmpview` confiável já instalado. Com esse caminho, PHD roda localmente, fora do contêiner, sem isolamento de rede ou limite de recursos do Docker; limpe o campo para voltar ao Docker. HPROF continua usando o MAT em Docker. Os resultados ficam na pasta privada do caso.
+If Docker isn't available, **Deep analysis** replies with the reason for HPROF, and for PHD without a local jdmpview. The state also appears in **Settings → Environment health**. Text triage works without Docker.
 
-## Modo standalone
+For PHD, you can also set the absolute path of a trusted, already installed `jdmpview` in **Settings → Heap engine**. With that path, PHD runs locally, outside the container, without network isolation or Docker resource limits; clear the field to go back to Docker. HPROF keeps using MAT in Docker. Results stay in the case's private folder.
 
-Sem o Copilot, com Node.js 22+:
+## Standalone mode
+
+Without Copilot, with Node.js 22+:
 
 ```powershell
 ./jda.ps1          # Windows
@@ -126,16 +149,16 @@ Sem o Copilot, com Node.js 22+:
 ./jda.sh           # Linux / macOS
 ```
 
-Abra a URL impressa. `JDA_PORT` fixa a porta. Os dados são os mesmos do canvas.
+Open the printed URL. `JDA_PORT` fixes the port. The data is the same as the canvas's.
 
-## Limitações
+## Limitations
 
-- **System dump do OpenJ9:** não validado; o `core_pattern` do Docker Desktop impediu gerar a fixture.
-- **PHD:** só rankings de classes; não tem referências, logo não há retido nem elos com threads.
-- **Perfis de plataforma:** inferidos por nomes de thread e validados só com dumps sintéticos; confirme ou troque o perfil no caso.
-- **Validações humanas pendentes:** teste cego (V7), dumps reais de plataforma (V10) e casos resolvidos (V12). Roteiro em `test/blind-test.md`.
+- **OpenJ9 system dump:** not validated; Docker Desktop's `core_pattern` prevented generating the fixture.
+- **PHD:** class rankings only; it has no references, so there is no retained size and no links to threads.
+- **Platform profiles:** inferred from thread names and validated only with synthetic dumps; confirm or change the profile in the case.
+- **Pending human validation:** blind test (V7), real platform dumps (V10) and solved cases (V12). Script in `test/blind-test.md` (in Portuguese).
 
-## Testes
+## Tests
 
 ```sh
 docker run --rm -v "<extension-dir>:/w:ro" -w /w node:22-alpine sh -c 'node --test test/*.test.mjs'
