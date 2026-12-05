@@ -8,47 +8,48 @@
 <script src="/app.js" type="module"></script>
 </head>
 <body>
-<a class="skip" href="#main">Ir para o conteúdo</a>
+<!-- Textos com data-i18n / data-i18n-attr são traduzidos por app.js antes da primeira renderização. -->
+<a class="skip" href="#main" data-i18n>Ir para o conteúdo</a>
 <header class="top">
-  <div class="brand"><span class="logo" aria-hidden="true">J</span><h1>JVM Dump Analyzer<small>threads · locks · memória</small></h1></div>
-  <label class="casepick"><span>Caso <span data-help="case.select"></span></span>
-    <select id="caseSelect" aria-label="Caso"></select></label>
-  <button type="button" id="newCase" class="primary">＋ Novo caso</button>
+  <div class="brand"><span class="logo" aria-hidden="true">J</span><h1>JVM Dump Analyzer<small data-i18n>threads · locks · memória</small></h1></div>
+  <label class="casepick"><span><span data-i18n>Caso</span> <span data-help="case.select"></span></span>
+    <select id="caseSelect" aria-label="Caso" data-i18n-attr="aria-label"></select></label>
+  <button type="button" id="newCase" class="primary" data-i18n>＋ Novo caso</button>
   <span class="spacer"></span>
 </header>
 <div id="banner" role="alert" hidden></div>
 <div class="layout">
-  <nav aria-label="Etapas da análise" id="nav">
-    <button type="button" class="nav-arrow" id="navPrev" aria-label="Ver opções anteriores do menu" aria-controls="navItems"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button>
+  <nav aria-label="Etapas da análise" id="nav" data-i18n-attr="aria-label">
+    <button type="button" class="nav-arrow" id="navPrev" aria-label="Ver opções anteriores do menu" data-i18n-attr="aria-label" aria-controls="navItems"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button>
     <div id="navItems">
-    <p class="navsub">Etapas da análise</p>
+    <p class="navsub" data-i18n>Etapas da análise</p>
     <ol class="steps">
-      <li><button type="button" data-view="artifacts"><b>1</b><span>Artefatos</span></button></li>
-      <li><button type="button" data-view="overview"><b>2</b><span>Visão geral</span></button></li>
-      <li><button type="button" data-view="threads"><b>3</b><span>Threads</span></button></li>
-      <li><button type="button" data-view="locks"><b>4</b><span>Locks</span></button></li>
-      <li><button type="button" data-view="memory"><b>5</b><span>Memória</span></button></li>
-      <li><button type="button" data-view="findings"><b>6</b><span>Achados</span></button></li>
+      <li><button type="button" data-view="artifacts"><b>1</b><span data-i18n>Artefatos</span></button></li>
+      <li><button type="button" data-view="overview"><b>2</b><span data-i18n>Visão geral</span></button></li>
+      <li><button type="button" data-view="threads"><b>3</b><span data-i18n>Threads</span></button></li>
+      <li><button type="button" data-view="locks"><b>4</b><span data-i18n>Locks</span></button></li>
+      <li><button type="button" data-view="memory"><b>5</b><span data-i18n>Memória</span></button></li>
+      <li><button type="button" data-view="findings"><b>6</b><span data-i18n>Achados</span></button></li>
     </ol>
-    <p class="navsub">Mais vistas</p>
+    <p class="navsub" data-i18n>Mais vistas</p>
     <ul class="steps extra">
-      <li><button type="button" data-view="matrix" aria-label="Matriz thread × amostra" title="Matriz thread × amostra"><b aria-hidden="true">▦</b><span>Matriz thread × amostra</span></button></li>
-      <li><button type="button" data-view="flame" aria-label="Flame graph" title="Flame graph"><b aria-hidden="true">▤</b><span>Flame graph</span></button></li>
-      <li><button type="button" data-view="native" aria-label="Heap vs. nativo" title="Heap vs. nativo"><b aria-hidden="true">◧</b><span>Heap vs. nativo</span></button></li>
-      <li><button type="button" data-view="settings" aria-label="Configurações" title="Configurações"><b aria-hidden="true">⚙</b><span>Configurações</span></button></li>
+      <li><button type="button" data-view="matrix" aria-label="Matriz thread × amostra" title="Matriz thread × amostra" data-i18n-attr="aria-label title"><b aria-hidden="true">▦</b><span data-i18n>Matriz thread × amostra</span></button></li>
+      <li><button type="button" data-view="flame" aria-label="Flame graph" title="Flame graph" data-i18n-attr="aria-label title"><b aria-hidden="true">▤</b><span data-i18n>Flame graph</span></button></li>
+      <li><button type="button" data-view="native" aria-label="Heap vs. nativo" title="Heap vs. nativo" data-i18n-attr="aria-label title"><b aria-hidden="true">◧</b><span data-i18n>Heap vs. nativo</span></button></li>
+      <li><button type="button" data-view="settings" aria-label="Configurações" title="Configurações" data-i18n-attr="aria-label title"><b aria-hidden="true">⚙</b><span data-i18n>Configurações</span></button></li>
     </ul>
     </div>
-    <button type="button" class="nav-arrow" id="navNext" aria-label="Ver próximas opções do menu" aria-controls="navItems"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
+    <button type="button" class="nav-arrow" id="navNext" aria-label="Ver próximas opções do menu" data-i18n-attr="aria-label" aria-controls="navItems"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
   </nav>
   <main id="main" tabindex="-1"></main>
-  <aside id="drawer" aria-label="Detalhe" hidden></aside>
+  <aside id="drawer" aria-label="Detalhe" data-i18n-attr="aria-label" hidden></aside>
 </div>
 <div id="status" class="sr" role="status" aria-live="polite"></div>
-<button type="button" id="askAgent" aria-controls="assistantPanel" aria-expanded="false">Perguntar ao agente</button>
-<section id="assistantPanel" aria-label="Assistente do caso" hidden></section>
+<button type="button" id="askAgent" aria-controls="assistantPanel" aria-expanded="false" data-i18n>Perguntar ao agente</button>
+<section id="assistantPanel" aria-label="Assistente do caso" data-i18n-attr="aria-label" hidden></section>
 <div id="guideHighlight" aria-hidden="true" hidden></div>
 <div id="tip" role="tooltip" hidden></div>
-<dialog id="helpDlg" aria-labelledby="helpTitle"><form method="dialog"><h2 id="helpTitle"></h2><div id="helpBody"></div><menu><button value="close" class="primary">Fechar</button></menu></form></dialog>
-<dialog id="dlg" aria-labelledby="dlgTitle"><form method="dialog" id="dlgForm"><h2 id="dlgTitle"></h2><div id="dlgBody"></div><menu><button value="cancel" type="submit" formnovalidate>Cancelar</button><button value="ok" id="dlgOk" class="primary" type="submit">OK</button></menu></form></dialog>
+<dialog id="helpDlg" aria-labelledby="helpTitle"><form method="dialog"><h2 id="helpTitle"></h2><div id="helpBody"></div><menu><button value="close" class="primary" data-i18n>Fechar</button></menu></form></dialog>
+<dialog id="dlg" aria-labelledby="dlgTitle"><form method="dialog" id="dlgForm"><h2 id="dlgTitle"></h2><div id="dlgBody"></div><menu><button value="cancel" type="submit" formnovalidate data-i18n>Cancelar</button><button value="ok" id="dlgOk" class="primary" type="submit">OK</button></menu></form></dialog>
 </body>
 </html>
