@@ -261,7 +261,14 @@ tr[tabindex]:focus-visible { outline: 2px solid var(--focus); outline-offset: -2
 td.mono { min-width: 26ch; }
 td > .mono, td > span:not(.mono) > .mono { display: inline-block; min-width: 26ch; }
 .card li { overflow-wrap: anywhere; }
-.pager { display: flex; gap: 10px; align-items: center; margin: 8px 0; color: var(--muted); font-size: 12px; }
+.pager { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; margin: 8px 0; color: var(--muted); font-size: 12px; }
+.pager .pg-nums { display: inline-flex; gap: 2px; align-items: center; }
+.pager .pg-num { min-width: 28px; padding: 2px 6px; background: none; color: var(--fg); font-variant-numeric: tabular-nums; }
+.pager .pg-num:hover:not(:disabled) { background: var(--hover); }
+.pager .pg-num.on { background: var(--selected); color: var(--fg-strong); font-weight: 600; box-shadow: inset 0 -2px 0 var(--focus); cursor: default; }
+.pager .pg-gap { padding: 0 2px; }
+.pager .pg-info { margin-left: auto; font-variant-numeric: tabular-nums; }
+#domBox[aria-busy="true"], #objBox[aria-busy="true"] { opacity: .55; transition: opacity .15s .1s; }
 /* Links entre vistas: parecem links, mas sem sublinhado contínuo para não poluir tabelas densas. */
 button.xref { text-align: left; text-decoration: underline dotted color-mix(in srgb, var(--accent) 55%, transparent); text-underline-offset: 3px; }
 button.xref:hover:not(:disabled) { text-decoration: underline solid; }

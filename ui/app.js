@@ -127,12 +127,28 @@ import { createAssistant } from './assistant.js';
     }));
     return h('table', { class: cls || null, 'data-guide': { Threads: 'threads-table', Locks: 'lock-table' }[caption] }, caption ? h('caption', { class: 'sr', text: caption }) : null, thead, tbody);
   }
-  function pager(res, onPage) {
+  // Paginação: anterior/próxima, números das páginas próximas (com primeira e última sempre visíveis) e a faixa de
+  // itens exibida. Os botões ficam em posições fixas para não "andarem" sob o cursor ao trocar de página.
+  function pager(res, onPage, label = 'Paginação') {
     const pages = Math.max(1, Math.ceil(res.total / res.pageSize));
-    return h('div', { class: 'pager' },
-      h('button', { type: 'button', disabled: res.page <= 1, onclick: () => onPage(res.page - 1), text: '‹ Anterior' }),
-      `Página ${res.page} de ${pages} · ${fmtN(res.total)} itens`,
-      h('button', { type: 'button', disabled: res.page >= pages, onclick: () => onPage(res.page + 1), text: 'Próxima ›' }));
+    const cur = Math.min(Math.max(1, res.page), pages);
+    const first = res.total ? (cur - 1) * res.pageSize + 1 : 0;
+    const last = Math.min(res.total, cur * res.pageSize);
+    const want = new Set([1, pages, cur - 1, cur, cur + 1].filter((p) => p >= 1 && p <= pages));
+    if (cur <= 3) [2, 3, 4].forEach((p) => p <= pages && want.add(p));
+    if (cur >= pages - 2) [pages - 1, pages - 2, pages - 3].forEach((p) => p >= 1 && want.add(p));
+    const nums = [];
+    let prev = 0;
+    for (const p of [...want].sort((a, b) => a - b)) {
+      if (p - prev > 1) nums.push(h('span', { class: 'pg-gap', 'aria-hidden': 'true', text: '…' }));
+      nums.push(h('button', { type: 'button', class: `pg-num${p === cur ? ' on' : ''}`, 'aria-current': p === cur ? 'page' : null, 'aria-label': `Página ${p}`, onclick: () => p !== cur && onPage(p), text: fmtN(p) }));
+      prev = p;
+    }
+    return h('div', { class: 'pager', role: 'navigation', 'aria-label': label },
+      h('button', { type: 'button', class: 'pg-step', disabled: cur <= 1, onclick: () => onPage(cur - 1), 'aria-label': 'Página anterior', text: '‹ Anterior' }),
+      pages > 1 ? h('span', { class: 'pg-nums' }, nums) : null,
+      h('button', { type: 'button', class: 'pg-step', disabled: cur >= pages, onclick: () => onPage(cur + 1), 'aria-label': 'Próxima página', text: 'Próxima ›' }),
+      h('span', { class: 'pg-info' }, res.total ? `${fmtN(first)}–${fmtN(last)} de ${fmtN(res.total)} itens` : 'nenhum item'));
   }
   const field = (label, key, control) => h('label', null, h('span', null, label, helpBtn(key)), control);
   function select(opts, value, onchange, aria) {
@@ -888,12 +904,26 @@ import { createAssistant } from './assistant.js';
           ] }),
         pager(cls, (p) => { M.page = p; render(); }));
     }
-    if (heap) out.push(...heapSection(heap));
+    if (heap) out.push(...await heapSection(heap));
     else out.push(h('div', { class: 'infobox' }, h('b', { text: 'Sem heap dump analisado. ' }), 'Para ver retido, dominadores e a ligação "da memória ao código", anexe um .hprof e use ', h('button', { type: 'button', class: 'link', onclick: () => go('artifacts'), text: 'Aprofundar' }), '. Sem isso, nenhum objeto é ligado a threads.', helpBtn('mem.noHeap')));
     out.push(h('p', null, h('button', { type: 'button', class: 'primary', onclick: () => go('findings'), text: 'Próximo: Achados →' })));
     return out;
   }
-  function heapSection(hp) {
+  async function reloadBox(id, load, view) {
+    const box = $(`#${id}`);
+    if (!box) return;
+    box.style.minHeight = `${box.offsetHeight}px`;
+    box.setAttribute('aria-busy', 'true');
+    try {
+      const res = await load();
+      const xp = box.querySelector('.xp-body');
+      box.replaceChildren(...view(res));
+      softBreaks(box); enhance(box);
+      if (xp) { const nb = box.querySelector('.xp-body'); if (nb) nb.scrollTop = 0; }
+    } catch (e) { box.replaceChildren(h('div', { class: 'errbox', text: e.message })); }
+    finally { box.removeAttribute('aria-busy'); box.style.minHeight = ''; }
+  }
+  async function heapSection(hp) {
     const M = S.mem;
     const out = [h('h3', null, `Heap dump: ${hp.label}`, helpBtn('mem.heap')),
       h('dl', { class: 'grid2' },
@@ -904,31 +934,37 @@ import { createAssistant } from './assistant.js';
     for (const w of hp.warnings || []) out.push(h('div', { class: 'warnbox', text: w.text }));
     if (hp.limits && hp.limits.length) out.push(h('details', null, h('summary', null, 'Limites desta análise', helpBtn('mem.limits')), h('ul', null, hp.limits.map((l) => h('li', { text: l })))));
     if (hp.capabilities && hp.capabilities.retained === 'unavailable') return out;
-    out.push(h('div', { id: 'domBox' }, h('p', { text: 'Carregando dominadores…' })), h('div', { id: 'objBox' }, h('p', { text: 'Carregando objetos por thread…' })));
-    queueMicrotask(async () => {
-      const [dom, obj] = await Promise.all([api('POST', C('query'), { kind: 'dominators', page: M.domPage, pageSize: 25 }), api('POST', C('query'), { kind: 'objects', page: M.objPage, pageSize: 50 })]);
-      const domBox = $('#domBox'); const objBox = $('#objBox');
-      if (domBox) domBox.replaceChildren(h('h3', null, 'Maiores retentores (dominadores)', helpBtn('mem.dominators')),
-        table({ caption: 'Dominadores', rows: dom.rows, rowKey: (d) => d.address, selected: S.sel, cols: [
-          { k: 'label', label: 'Objeto', help: 'dom.label', mono: true, render: (d) => (d.isClass ? h('span', null, d.label, h('span', { class: 'chip', text: 'classe (campo estático)' })) : d.label) },
-          { k: 'retained', label: 'Retido', help: 'dom.retained', num: true, render: (d) => fmtB(d.retained) },
-          { k: 'pct', label: '% do heap', help: 'dom.pct', num: true, render: (d) => (d.pct == null ? '—' : d.pct.toFixed(1) + '%') },
-          { k: 'thread', label: 'Thread ligada', help: 'dom.thread', render: (d) => (d.thread ? d.thread : d.isClass ? h('span', { class: 'muted', text: 'não atribuível (estático)' }) : h('span', { class: 'muted', text: 'não atribuível' })) },
-          { k: 'links', label: 'Elo', help: 'dom.link', render: (d) => (d.links.length ? d.links.map((l) => h('span', { class: `badge lk-${l.state.replace(' ', '-')}`, title: l.frame || l.reason || '', text: `${l.label || 'elo'}${l.from ? ` · ${l.from}` : ''} · ${l.state}` })) : '—') },
-        ] }), pager(dom, (p) => { M.domPage = p; render(); }));
-      if (objBox) objBox.replaceChildren(h('h3', null, 'Da memória ao código: objetos referenciados por frames', helpBtn('mem.fromMemToCode')),
-        h('p', { class: 'muted', text: '"retido por esta thread" só aparece quando o MAT prova que a thread domina o objeto. "referenciado por frame" indica que um frame da stack aponta para o objeto, sem provar que o libera sozinho.' }),
-        obj.rows.length ? table({ caption: 'Objetos por thread e frame', rows: obj.rows, cols: [
-          { k: 'thread', label: 'Thread', help: 'obj.thread' },
-          { k: 'frame', label: 'Frame (código envolvido)', help: 'obj.frame', mono: true },
-          { k: 'cls', label: 'Classe do objeto', help: 'obj.cls', mono: true },
-          { k: 'retained', label: 'Retido', help: 'obj.retained', num: true, render: (r) => fmtB(r.retained) },
-          { k: 'link', label: 'Elo', help: 'obj.link', render: (r) => h('span', { class: 'badge lk-demonstrado', text: r.link }) },
-          { k: 'sharedWith', label: 'Outras threads apontam', help: 'obj.shared', num: true, render: (r) => (r.sharedWith ? `+${r.sharedWith}` : '0') },
-        ] }) : h('p', { class: 'muted', text: 'Nenhum objeto local de thread medido.' }), pager(obj, (p) => { M.objPage = p; render(); }));
-      enhance($('#main'));
-      if (S.sel) { const el = document.querySelector(`[data-key="${CSS.escape(S.sel)}"]`); if (el) el.scrollIntoView({ block: 'center' }); }
-    });
+    // Dominadores e objetos entram já carregados (a vista é trocada de uma vez, sem caixas "Carregando…" que
+    // encolhem a página). Trocar de página recarrega só a tabela, mantendo a altura enquanto chega a resposta.
+    const domQ = () => api('POST', C('query'), { kind: 'dominators', page: M.domPage, pageSize: 25, filter: M.heapQ ? { q: M.heapQ } : {} });
+    const objQ = () => api('POST', C('query'), { kind: 'objects', page: M.objPage, pageSize: 50, filter: M.heapQ ? { q: M.heapQ } : {} });
+    const domView = (dom) => [h('h3', null, 'Maiores retentores (dominadores)', helpBtn('mem.dominators')),
+      table({ caption: 'Dominadores', rows: dom.rows, rowKey: (d) => d.address, selected: S.sel, cols: [
+        { k: 'label', label: 'Objeto', help: 'dom.label', mono: true, render: (d) => (d.isClass ? h('span', null, d.label, h('span', { class: 'chip', text: 'classe (campo estático)' })) : d.label) },
+        { k: 'cls', label: 'Classe', help: 'mem.cls', render: (d) => (d.cls ? classLink(d.cls) : '—') },
+        { k: 'retained', label: 'Retido', help: 'dom.retained', num: true, render: (d) => fmtB(d.retained) },
+        { k: 'pct', label: '% do heap', help: 'dom.pct', num: true, render: (d) => (d.pct == null ? '—' : d.pct.toFixed(1) + '%') },
+        { k: 'thread', label: 'Thread ligada', help: 'dom.thread', render: (d) => (d.thread ? threadLink(d.thread) : d.isClass ? h('span', { class: 'muted', text: 'não atribuível (estático)' }) : h('span', { class: 'muted', text: 'não atribuível' })) },
+        { k: 'links', label: 'Elo', help: 'dom.link', render: (d) => (d.links.length ? h('div', { class: 'linklist' }, d.links.map((l) => linkLine(l, { showTo: false }))) : '—') },
+      ] }), pager(dom, (p) => { M.domPage = p; reloadBox('domBox', domQ, domView); }, 'Paginação dos dominadores')];
+    const objView = (obj) => [h('h3', null, 'Da memória ao código: objetos referenciados por frames', helpBtn('mem.fromMemToCode')),
+      h('p', { class: 'muted', text: '"retido por esta thread" só aparece quando o MAT prova que a thread domina o objeto. "referenciado por frame" indica que um frame da stack aponta para o objeto, sem provar que o libera sozinho.' }),
+      obj.rows.length ? table({ caption: 'Objetos por thread e frame', rows: obj.rows, rowKey: (r) => `${r.address}|${r.thread}|${r.frameIndex}`, cols: [
+        { k: 'thread', label: 'Thread', help: 'obj.thread', render: (r) => threadLink(r.thread) },
+        { k: 'frame', label: 'Frame (código envolvido)', help: 'obj.frame', mono: true },
+        { k: 'cls', label: 'Classe do objeto', help: 'obj.cls', render: (r) => (r.cls ? classLink(r.cls) : '—') },
+        { k: 'address', label: 'Endereço', help: 'obj.addr', mono: true, render: (r) => r.address || '—' },
+        { k: 'retained', label: 'Retido', help: 'obj.retained', num: true, render: (r) => fmtB(r.retained) },
+        { k: 'link', label: 'Elo', help: 'obj.link', render: (r) => h('span', { class: 'badge lk-demonstrado', text: r.link }) },
+        { k: 'sharedWith', label: 'Outras threads apontam', help: 'obj.shared', num: true, render: (r) => (r.sharedWith ? `+${r.sharedWith}` : '0') },
+      ] }) : h('p', { class: 'muted', text: M.heapQ ? 'Nenhum objeto local de thread corresponde à busca.' : 'Nenhum objeto local de thread medido.' }),
+      pager(obj, (p) => { M.objPage = p; reloadBox('objBox', objQ, objView); }, 'Paginação dos objetos por thread')];
+    const [dom, obj] = await Promise.all([domQ(), objQ()]);
+    const setQ = (v) => { M.heapQ = v || undefined; M.domPage = 1; M.objPage = 1; };
+    out.push(h('div', { class: 'toolbar', 'data-guide': 'heap-search' },
+      field('Buscar no heap', 'mem.heapQ', searchInput(M.heapQ, setQ, 'Buscar no heap', '0x… ou nome de classe')),
+      M.heapQ ? h('button', { type: 'button', onclick: () => { setQ(''); render(); }, text: 'Limpar busca' }) : null));
+    out.push(h('div', { id: 'domBox' }, domView(dom)), h('div', { id: 'objBox' }, objView(obj)));
     if (hp.suspects && hp.suspects.length) {
       out.push(h('h3', null, 'Suspeitos de vazamento (MAT)', helpBtn('mem.suspects')),
         ...hp.suspects.map((x) => h('details', { class: 'card' }, h('summary', { text: x.title }), h('pre', { class: 'text', text: x.description || '' }), x.path ? h('div', null, h('b', null, 'Caminho mais curto até a raiz ', helpBtn('mem.path')), h('pre', { class: 'text', text: x.path })) : null, x.accumulated ? h('div', null, h('b', { text: 'Objetos acumulados' }), h('pre', { class: 'text', text: x.accumulated })) : null)));

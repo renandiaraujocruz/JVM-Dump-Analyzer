@@ -456,7 +456,7 @@ export function createApp({ dataDir = defaultDataDir(), log = () => {}, engine =
         const heap = m.heaps[m.heaps.length - 1];
         if (!heap) return { kind, total: 0, rows: [], note: 'nenhum heap dump analisado (use analyze com level "aprofundar")' };
         let rows = heap.dominators;
-        if (f.q) rows = rows.filter((d) => d.label.toLowerCase().includes(String(f.q).toLowerCase()) || (d.threadName || '').toLowerCase().includes(String(f.q).toLowerCase()));
+        if (f.q) { const q = String(f.q).toLowerCase().slice(0, 200); rows = rows.filter((d) => [d.label, d.cls, d.address, d.threadName].some((v) => String(v || '').toLowerCase().includes(q))); }
         return { kind, heap: heap.label, summary: heap.summary, ...page(rows.map(P.pDominator), input) };
       }
       case 'objects': {
@@ -464,7 +464,9 @@ export function createApp({ dataDir = defaultDataDir(), log = () => {}, engine =
         if (!heap) return { kind, total: 0, rows: [], note: 'nenhum heap dump analisado' };
         let threads = heap.threads.filter((t) => t.locals.length || t.retained);
         if (f.thread) threads = threads.filter((t) => t.name.toLowerCase().includes(String(f.thread).toLowerCase()));
-        const rows = threads.flatMap((t) => t.locals.map((l) => ({ thread: sanitizeName(t.name), threadRetained: t.retained, frame: sanitizeName(l.frameText, 400), frameIndex: l.frame, cls: l.cls, address: l.address, shallow: l.shallow, retained: l.retained, link: l.dominatedByThread ? LINK_TYPES.dominates.label : LINK_TYPES.referencesFromFrame.label, sharedWith: l.sharedWith })));
+        let rows = threads.flatMap((t) => t.locals.map((l) => ({ thread: sanitizeName(t.name), threadRetained: t.retained, frame: sanitizeName(l.frameText, 400), frameIndex: l.frame, cls: l.cls, address: l.address, shallow: l.shallow, retained: l.retained, link: l.dominatedByThread ? LINK_TYPES.dominates.label : LINK_TYPES.referencesFromFrame.label, sharedWith: l.sharedWith })));
+        // Busca sobre os valores já saneados (os mesmos que o agente vê), para não confirmar um valor mascarado.
+        if (f.q) { const q = String(f.q).toLowerCase().slice(0, 200); rows = rows.filter((r) => [r.thread, r.frame, r.cls, r.address].some((v) => String(v || '').toLowerCase().includes(q))); }
         rows.sort(cmp(input.sort === 'shallow' ? 'shallow' : 'retained', order));
         return { kind, ...page(rows, input) };
       }
