@@ -153,7 +153,16 @@ ol.steps::before { content: ""; position: absolute; left: 21px; top: 16px; botto
 ol.steps button[aria-current="page"] b { background: var(--btn); border-color: var(--btn); color: var(--btn-fg); }
 .steps.extra button[aria-current="page"] b { color: var(--focus); }
 
-main { padding: 22px 30px 60px; min-width: 0; }
+main { --pad-y: 22px; --pad-x: 30px; padding: var(--pad-y) var(--pad-x) 80px; min-width: 0; }
+/* Troca de vista: a anterior esmaece e uma faixa fina corre no topo até a nova chegar. */
+main[aria-busy="true"] > * { opacity: .55; transition: opacity .15s .1s; }
+main[aria-busy="true"]::before {
+  content: ""; position: sticky; top: var(--top-h); z-index: 5; display: block; height: 2px;
+  margin: calc(-1 * var(--pad-y)) calc(-1 * var(--pad-x)) calc(var(--pad-y) - 2px);
+  background: linear-gradient(90deg, transparent, var(--focus), transparent) no-repeat; background-size: 40% 100%;
+  animation: jda-load 1s linear infinite;
+}
+@keyframes jda-load { from { background-position: -40% 0; } to { background-position: 140% 0; } }
 main h2 { margin: 0 0 6px; font-size: 20px; font-weight: 600; color: var(--fg-strong); display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
 main h3 { font-size: 14px; font-weight: 600; margin: 28px 0 10px; color: var(--fg-strong); display: flex; align-items: center; gap: 2px; flex-wrap: wrap; }
 main h2 + h3, main .lead + h3 { margin-top: 14px; }
@@ -227,7 +236,7 @@ details.card[open] > summary { margin-bottom: 8px; }
 .xp.full .lock-layout .graphbox { flex: 1; max-height: none; }
 .xp.full > .pager { background: var(--panel); }
 @keyframes xp-in { from { opacity: 0; transform: scale(.985); } to { opacity: 1; transform: none; } }
-@media (prefers-reduced-motion: reduce) { .xp.full { animation: none; } * { transition: none !important; } }
+@media (prefers-reduced-motion: reduce) { .xp.full, main[aria-busy="true"]::before { animation: none; } * { transition: none !important; } }
 
 /* ---------- tabelas ---------- */
 table { border-collapse: separate; border-spacing: 0; width: 100%; background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); }
@@ -401,7 +410,7 @@ th[scope="row"] { position: static; white-space: normal; color: var(--fg); font-
   .steps button { white-space: nowrap; padding: 4px 9px; min-height: 30px; gap: 6px; }
   .steps button b { width: 19px; height: 19px; font-size: 10.5px; }
   .steps button[aria-current="page"]::after { left: 8px; right: 8px; top: auto; bottom: -6px; width: auto; height: 2px; }
-  main { padding: 16px 16px 48px; }
+  main { --pad-y: 16px; --pad-x: 16px; padding-bottom: 72px; }
   main h2 { font-size: 18px; }
   #drawer { top: 92px; width: 78vw; max-height: calc(100vh - 92px); }
 }

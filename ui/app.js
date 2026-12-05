@@ -231,7 +231,11 @@ import { createAssistant } from './assistant.js';
     await assistant.refresh();
     render();
   }
-  function go(view) { assistant.interrupt(); S.view = view; S.sel = null; S.xpKey = null; closeDrawer(); render(); $('#main').focus(); }
+  function go(view) {
+    assistant.interrupt(); S.view = view; S.sel = null; S.xpKey = null; S.resetScroll = true; closeDrawer();
+    $('#main').setAttribute('aria-busy', 'true');
+    render(); $('#main').focus({ preventScroll: true });
+  }
   // Nomes Java (pacotes, classes, frames) não têm espaços: oferecemos pontos de quebra depois de . $ / ( , para que
   // quebrem entre segmentos, e não letra a letra. <wbr> não entra no texto copiado.
   const BREAK_AFTER = /([.$/(,])(?=[^\s.$/(,])/g;
@@ -329,6 +333,8 @@ import { createAssistant } from './assistant.js';
       ? { key: active.dataset.focusKey, start: active.selectionStart, end: active.selectionEnd, direction: active.selectionDirection } : null;
     const scroll = [...main.querySelectorAll('.xp-body')].map((el) => ({ key: el.parentElement.dataset.xpKey, top: el.scrollTop, left: el.scrollLeft }));
     main.replaceChildren(...[nodes].flat(Infinity).filter((n) => n != null && n !== false));
+    main.removeAttribute('aria-busy');
+    if (S.resetScroll) { S.resetScroll = false; window.scrollTo(0, 0); }
     softBreaks(main);
     enhance(main);
     graphObserver.disconnect();
