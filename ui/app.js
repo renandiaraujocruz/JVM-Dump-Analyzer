@@ -182,6 +182,77 @@ import { createAssistant } from './assistant.js';
     S.xpKey = on ? wrap.dataset.xpKey : null;
     if (on) wrap.querySelector('.xp-body').scrollTop = 0;
   }
+  // ---------- colunas redimensionáveis ----------
+  // Toda tabela ganha uma alça na borda direita de cada cabeçalho: arrastar muda a largura, setas ←/→ com foco na
+  // alça ajustam de 16 em 16 px e duplo clique devolve a tabela às larguras automáticas. Na primeira mudança a
+  // tabela passa a layout fixo com as larguras atuais congeladas, para que encolher uma coluna funcione de verdade.
+  // As larguras ficam guardadas por vista + tabela e sobrevivem a paginação, filtros e reabrir a vista.
+  const colWidths = new Map();
+  const MIN_COL = 48;
+  function tableKey(tbl) {
+    const xp = tbl.closest('.xp');
+    const name = (xp && xp.dataset.xpT) || tbl.querySelector(':scope > caption')?.textContent || 'tabela';
+    const where = tbl.closest('#drawer') ? 'detalhe' : S.view;
+    return `${where}|${name}|${tbl.tHead.rows[0].cells.length}`;
+  }
+  function applyWidths(tbl, widths) {
+    const ths = [...tbl.tHead.rows[0].cells];
+    ths.forEach((th, i) => { th.style.width = `${widths[i]}px`; });
+    tbl.style.width = `${widths.reduce((a, b) => a + b, 0)}px`;
+    tbl.classList.add('cols-fixed');
+  }
+  function resetWidths(tbl) {
+    colWidths.delete(tbl.dataset.colKey);
+    for (const th of tbl.tHead.rows[0].cells) th.style.width = '';
+    tbl.style.width = '';
+    tbl.classList.remove('cols-fixed');
+    say('Larguras das colunas restauradas.');
+  }
+  function resizable(root) {
+    for (const tbl of root.querySelectorAll('table')) {
+      const row = tbl.tHead && tbl.tHead.rows[0];
+      if (!row || tbl.dataset.colKey) continue;
+      const key = tableKey(tbl);
+      tbl.dataset.colKey = key;
+      const ths = [...row.cells];
+      const saved = colWidths.get(key);
+      if (saved && saved.length === ths.length) applyWidths(tbl, saved);
+      ths.forEach((th, i) => {
+        const label = plainText(th) || `coluna ${i + 1}`;
+        const grip = h('span', { class: 'col-rsz', role: 'separator', tabindex: '0', 'aria-orientation': 'vertical',
+          'aria-label': `Redimensionar a coluna ${label}`, title: 'Arraste para mudar a largura · duplo clique restaura' });
+        const current = () => (colWidths.get(key) || ths.map((x) => Math.round(x.getBoundingClientRect().width)));
+        const set = (w) => {
+          const widths = [...current()];
+          widths[i] = Math.max(MIN_COL, Math.round(w));
+          colWidths.set(key, widths);
+          applyWidths(tbl, widths);
+          grip.setAttribute('aria-valuenow', String(widths[i]));
+        };
+        grip.addEventListener('click', (e) => e.stopPropagation());
+        grip.addEventListener('dblclick', (e) => { e.stopPropagation(); resetWidths(tbl); });
+        grip.addEventListener('keydown', (e) => {
+          if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+          e.preventDefault(); e.stopPropagation();
+          set(current()[i] + (e.key === 'ArrowRight' ? 16 : -16));
+        });
+        grip.addEventListener('pointerdown', (e) => {
+          if (e.button !== 0) return;
+          e.preventDefault(); e.stopPropagation();
+          const startX = e.clientX; const startW = current()[i];
+          grip.setPointerCapture(e.pointerId);
+          document.body.classList.add('col-resizing');
+          const move = (ev) => set(startW + ev.clientX - startX);
+          const up = () => {
+            grip.removeEventListener('pointermove', move); grip.removeEventListener('pointerup', up); grip.removeEventListener('pointercancel', up);
+            document.body.classList.remove('col-resizing');
+          };
+          grip.addEventListener('pointermove', move); grip.addEventListener('pointerup', up); grip.addEventListener('pointercancel', up);
+        });
+        th.append(grip);
+      });
+    }
+  }
   let enhancing = false;
   function enhance(root) {
     if (enhancing) return;
@@ -205,6 +276,7 @@ import { createAssistant } from './assistant.js';
         setXp(wrap, false);
         if (S.xpKey && S.xpKey === wrap.dataset.xpKey) toggleXp(wrap, true);
       }
+      resizable(root);
     } finally { enhancing = false; }
     document.body.classList.toggle('xp-open', !!document.querySelector('.xp.full'));
   }
@@ -757,7 +829,7 @@ import { createAssistant } from './assistant.js';
         { k: 'cpuMs', label: 'CPU', help: 'th.cpu', num: true, render: (x) => fmtMs(x.cpuMs) },
         { k: 'top', label: 'Topo', help: 'th.top', mono: true },
       ] }));
-    softBreaks(d);
+    softBreaks(d); resizable(d);
     d.querySelector('h2').focus?.();
   }
 

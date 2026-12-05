@@ -217,6 +217,9 @@ details.card[open] > summary { margin-bottom: 8px; }
 .xp > .pager { padding: 6px 12px; margin: 0; border-top: 1px solid var(--line); }
 .xp-head + .pager { border-top: none; border-bottom: 1px solid var(--line); }
 .xp-body > pre.text { margin: 0; max-height: none; }
+/* O cabeçalho fixo cola na borda do painel (por cima do padding), sem deixar linhas aparecendo acima dele. */
+.xp-body > table > thead th { top: -12px; }
+.xp.full .xp-body > table > thead th { top: -20px; }
 .xp-body > .graphbox, .xp-body > .flamebox { max-height: none; }
 .xp-src { min-width: 0; }
 .xp-body > figure.fig { margin: 0; padding: 10px 12px; }
@@ -246,6 +249,19 @@ thead th {
   background: var(--panel-2); position: sticky; top: 0; z-index: 1;
 }
 tbody tr:last-child > * { border-bottom: none; }
+/* Alça de redimensionar: faixa de 10px na borda direita do cabeçalho; a linha fica azul ao passar o mouse ou com foco. */
+.col-rsz { position: absolute; top: 0; bottom: 0; right: 0; width: 10px; z-index: 2; cursor: col-resize; touch-action: none; }
+.col-rsz::after { content: ""; position: absolute; top: 20%; bottom: 20%; right: 0; width: 1px; background: var(--line-strong); transition: background-color .12s; }
+.col-rsz:hover::after, .col-rsz:focus-visible::after, body.col-resizing .col-rsz:active::after { top: 0; bottom: 0; width: 2px; background: var(--focus); }
+.col-rsz:focus-visible { outline: none; }
+body.col-resizing, body.col-resizing * { cursor: col-resize !important; user-select: none; }
+/* Depois do primeiro ajuste: layout fixo; o conteúdo quebra dentro da largura escolhida em vez de empurrar a coluna. */
+table.cols-fixed { table-layout: fixed; min-width: 0; max-width: none; }
+table.cols-fixed th, table.cols-fixed td { overflow: hidden; overflow-wrap: anywhere; }
+table.cols-fixed thead th { white-space: normal; }
+table.cols-fixed td.mono, table.cols-fixed td .mono, table.cols-fixed .linklist, table.cols-fixed .column-filter { min-width: 0; }
+table.cols-fixed .barcell { width: auto; }
+.matrix.cols-fixed .cell { min-width: 0; }
 th button.sort { background: none; border: none; padding: 0; min-height: 0; color: inherit; font-weight: 600; text-transform: inherit; letter-spacing: inherit; }
 th button.sort:hover:not(:disabled) { color: var(--fg-strong); background: none; }
 th[aria-sort] { color: var(--fg-strong); }
