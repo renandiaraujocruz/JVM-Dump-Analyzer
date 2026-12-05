@@ -143,7 +143,7 @@
   "mx.sample": { "t": "Amostra", "what": "Coluna de uma amostra no tempo.", "read": "Clique numa célula para abrir a thread naquela amostra." },
   "mx.same": { "t": "Mesma stack", "what": "Se a stack é idêntica em todas as amostras em que a thread aparece.", "read": "«sim» em thread ocupada sugere que ela não avançou.", "notProve": "Pode ser coincidência em código que repete o mesmo ponto." },
   "fl.mode": { "t": "Direção", "what": "top-down: base = origem da stack; bottom-up: base = frame em execução.", "read": "Use bottom-up para ver onde as threads estão; top-down para ver por qual caminho chegaram." },
-  "fl.colors": { "t": "Cores", "what": "Laranja = JDK; azul = bibliotecas e servidor; vermelho = demais pacotes, em geral a aplicação.", "read": "Blocos vermelhos largos apontam o código da aplicação mais presente." },
+  "fl.colors": { "t": "Cores", "what": "Bege (neutro) = JDK; azul = bibliotecas e servidor; vermelho = demais pacotes, em geral a aplicação.", "read": "Blocos vermelhos largos apontam o código da aplicação mais presente." },
 
   "nat.heap": { "t": "Heap", "what": "Heap usado segundo o último heap dump.", "read": "Compare com o comprometido do NMT para ver a parcela nativa." },
   "nat.tiles": { "t": "Números-chave", "what": "Um número por pergunta, cada um da melhor fonte disponível no caso. A linha de baixo diz de onde veio.", "read": "Quadro tracejado com «—» = nenhuma fonte do caso mede isso; a linha de baixo diz o que anexar.", "pitfall": "Números de fontes diferentes foram coletados em instantes diferentes; compare com cautela." },

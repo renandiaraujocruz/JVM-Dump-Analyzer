@@ -29,6 +29,8 @@ import { createAssistant } from './assistant.js';
   const ROLES = ['request-worker', 'event-loop', 'executor', 'scheduler', 'fork-join', 'db-pool', 'messaging', 'orb', 'connector-io', 'app-server-internal', 'jvm-internal', 'main', 'application'];
   const STATES = ['RUNNABLE', 'BLOCKED', 'WAITING', 'TIMED_WAITING', 'PARKED', 'NEW', 'TERMINATED'];
   const LINK_COLOR = { tenta_adquirir: 'var(--bad)', estacionada_em: 'var(--st-parked)', liberou_em_wait: 'var(--st-waiting)', possui_monitor: 'var(--ok)', possui_sincronizador: 'var(--ok)' };
+  // Flame graph: o código da aplicação é o que interessa, então ele leva a cor quente e saturada; JDK fica neutro.
+  const FLAME = { jdk: { h: 36, s: 18, l: 62 }, lib: { h: 205, s: 55, l: 60 }, app: { h: 10, s: 74, l: 58 } };
   const STATE_COLOR = { RUNNABLE: 'var(--st-runnable)', BLOCKED: 'var(--st-blocked)', WAITING: 'var(--st-waiting)', TIMED_WAITING: 'var(--st-timed)', PARKED: 'var(--st-parked)' };
 
   // ---------- helpers ----------
@@ -971,9 +973,9 @@ import { createAssistant } from './assistant.js';
     walk(root, 0, W, 0, F.zoom || []);
     const svg = s('svg', { class: 'flame', viewBox: `0 0 ${W} ${(maxD + 1) * rowH}`, width: W, height: (maxD + 1) * rowH, role: 'img', 'aria-label': 'Flame graph' });
     for (const r of rects) {
-      const hue = /^(java|jdk|sun|javax)\./.test(r.n.name) ? 30 : /^(org|io|com\.ibm)\./.test(r.n.name) ? 200 : 8;
+      const fam = /^(java|jdk|sun|javax)\./.test(r.n.name) ? FLAME.jdk : /^(org|io|com\.ibm)\./.test(r.n.name) ? FLAME.lib : FLAME.app;
       const g = s('g', { tabindex: '0', role: 'button', 'aria-label': `${r.n.name}: ${r.n.value} threads`, transform: `translate(${r.x},${r.d * rowH})` },
-        s('rect', { width: Math.max(0, r.w - 0.5), height: rowH - 1, style: `fill:hsl(${hue} 70% ${55 + (r.d % 4) * 5}%)` }),
+        s('rect', { width: Math.max(0, r.w - 0.5), height: rowH - 1, style: `fill:hsl(${fam.h} ${fam.s}% ${fam.l + (r.d % 4) * 4}%)` }),
         r.w > 40 ? s('text', { x: 3, y: 13, style: 'fill:#111', text: r.n.name.slice(0, Math.floor(r.w / 6.5)) }) : null,
         s('title', { text: `${r.n.name}\n${r.n.value} thread(s)` }));
       const zoom = () => { if (r.d > 0) { F.zoom = r.path; render(); } };
@@ -983,7 +985,7 @@ import { createAssistant } from './assistant.js';
     }
     const crumbs = h('div', { class: 'row', 'aria-label': 'Caminho da pilha' }, h('button', { type: 'button', onclick: () => { F.zoom = null; render(); }, text: 'Todas as threads' }),
       (F.zoom || []).map((name, i) => h('button', { type: 'button', class: 'link mono', onclick: () => { F.zoom = F.zoom.slice(0, i + 1); render(); }, text: `› ${name}` })));
-    return [...head, h('div', { class: 'xp-src', 'data-xp-title': 'Flame graph', 'data-guide': 'flame' }, bar, crumbs, h('div', { class: 'legend' }, h('span', null, h('i', { style: 'background:hsl(30 70% 60%);height:10px' }), 'JDK'), h('span', null, h('i', { style: 'background:hsl(200 70% 60%);height:10px' }), 'bibliotecas / servidor'), h('span', null, h('i', { style: 'background:hsl(8 70% 60%);height:10px' }), 'demais (em geral, aplicação)'), helpBtn('fl.colors')),
+    return [...head, h('div', { class: 'xp-src', 'data-xp-title': 'Flame graph', 'data-guide': 'flame' }, bar, crumbs, h('div', { class: 'legend' }, [['jdk', 'JDK'], ['lib', 'bibliotecas / servidor'], ['app', 'demais (em geral, aplicação)']].map(([k, t]) => h('span', null, h('i', { class: 'swatch', style: `background:hsl(${FLAME[k].h} ${FLAME[k].s}% ${FLAME[k].l + 4}%)` }), t)), helpBtn('fl.colors')),
       h('div', { class: 'flamebox' }, svg))];
   }
 
