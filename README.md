@@ -10,6 +10,56 @@ It works on its own and doesn't depend on the `spec-council` skill. The exported
 
 The interface is available in English and Portuguese (see [Languages](#languages-i18n)).
 
+## What it can detect
+
+### Automatic findings
+
+The rules in `analysis/rules.mjs` produce findings on their own. Each one says what was observed, what was searched for and not found, what would refute it, and its limits.
+
+**Hangs and locks** (thread dumps or javacores)
+1. **Deadlock declared by the JVM**, with the threads involved and how many samples it appears in.
+2. **Inferred wait cycle**: threads waiting for each other without the JVM declaring a deadlock (hypothesis).
+3. **Lock contention**: N threads waiting for a monitor or synchronizer, with the holding thread and what it is running.
+4. **Logging serializing the application**: the contention involves logging frames, such as a synchronous appender (hypothesis).
+5. **Wait with no known holder**: several threads wait for a lock that no thread appears to hold. Usually a dump without `-l`, or a lock released in the meantime.
+6. **Waiting on class initialization**: threads stuck waiting for a `<clinit>`, with the thread that is inside it.
+
+**Threads and CPU** (two or more samples)
+
+7. **Repeated stack**: the same thread with the same stack in consecutive samples, pointing to a stuck thread or a hot loop.
+8. **CPU usage**: threads with a high ΔCPU (200 ms or more) between the first and the last sample.
+9. **Blocked event loop** (Netty/Reactor/WebFlux): an event loop thread outside the selector, running something blocking (hypothesis).
+10. **Busy Finalizer**: objects with `finalize()` piling up (hypothesis).
+11. **Spring scheduler with a single thread**: only `scheduling-1` exists and it is busy, so every `@Scheduled` task waits for it (hypothesis).
+12. **Saturated pool**: every thread in the pool is busy. Only appears when you enter the pool capacity in the case.
+
+**Memory**
+
+13. **Class growing without going back down**: across histograms, a class grows by 1 MiB or more (or 10% or more of the total) and never drops. A leak candidate.
+14. **Large retainer**: an object holds 5% or more of the heap. The finding says whether it is held by a thread or by a static field (needs an HPROF heap dump analyzed by MAT).
+15. **Floor after Full GC rising**: the heap left after each Full GC keeps increasing, the classic sign of a leak (needs a GC log).
+16. **Largest native memory area** outside the Java heap (needs NMT).
+17. **Native memory growing** between two NMT collections (for example Thread, Class/Metaspace or Internal).
+
+### What the views help you investigate
+
+- **Who retains memory, and in which code**: "From memory to code" follows object → frame → thread.
+- **Heap close to the limit**: compares heap in use, committed and `-Xmx`, showing the risk of OutOfMemoryError.
+- **The process grows but the heap doesn't**: Heap vs. native separates the Java heap from the JVM's native memory and shows what is left out (JNI, glibc).
+- **GC overhead**: time in pauses, long pauses and frequent Full GCs.
+- **Thread leak**: the number of threads grows between samples or NMT collections.
+- **Classloader or metaspace leak**: the number of loaded classes grows.
+- **`-Xmx` larger than the container limit**: the javacore's cgroup section shows the limit.
+- **Where threads pile up**: flame graph and grouping by stack.
+- **Bottlenecks by thread role**: HTTP workers, executors and JDBC pools, classified by the JBoss EAP, WebSphere, Spring Boot or generic profiles.
+
+### Limits
+
+- A single sample can't tell a momentary wait from a hang. That takes 3 dumps 5–10 s apart.
+- PHD (OpenJ9) has no references, so it shows no retained memory and doesn't link objects to threads.
+- NMT doesn't see memory used by native libraries.
+- The rules produce observations and hypotheses, never confirmations. Confirming is up to you, based on the evidence.
+
 ## Where things live
 
 | Item | Location |

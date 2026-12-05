@@ -8,6 +8,56 @@ As vistas foram pensadas para que o usuário chegue, **só pelo canvas**, ao mes
 
 Funciona sozinho e não depende da skill `spec-council`. O pacote de evidências exportado pode ser entregue a ela.
 
+## O que a ferramenta identifica
+
+### Achados automáticos
+
+As regras em `analysis/rules.mjs` geram achados sozinhas. Cada um diz o que foi observado, o que se procurou e não se achou, o que o refutaria e seus limites.
+
+**Travamentos e locks** (thread dumps ou javacores)
+1. **Deadlock declarado pela JVM**, com as threads envolvidas e em quantas amostras ele aparece.
+2. **Ciclo de espera inferido**: threads que esperam umas pelas outras sem a JVM ter declarado deadlock (hipótese).
+3. **Contenção de lock**: N threads esperando um monitor ou sincronizador, com a thread que detém o lock e o que ela está executando.
+4. **Log serializando a aplicação**: a disputa envolve frames de logging, como um appender síncrono (hipótese).
+5. **Espera sem detentora conhecida**: várias threads esperam um lock que nenhuma thread aparece detendo. Costuma ser dump sem `-l` ou lock já liberado.
+6. **Espera na inicialização de classe**: threads presas aguardando um `<clinit>`, com a thread que está dentro dele.
+
+**Threads e CPU** (duas ou mais amostras)
+
+7. **Stack repetida**: a mesma thread com a mesma stack em amostras seguidas, o que indica thread presa ou laço quente.
+8. **Consumo de CPU**: threads com ΔCPU alto (200 ms ou mais) entre a primeira e a última amostra.
+9. **Event loop bloqueado** (Netty/Reactor/WebFlux): uma thread de event loop fora do seletor, executando algo bloqueante (hipótese).
+10. **Finalizer ocupado**: objetos com `finalize()` se acumulando (hipótese).
+11. **Agendador do Spring com uma thread só**: só existe a `scheduling-1`, ocupada, e todas as tarefas `@Scheduled` esperam por ela (hipótese).
+12. **Pool saturado**: todas as threads do pool ocupadas. Só aparece quando você informa a capacidade do pool no caso.
+
+**Memória**
+
+13. **Classe crescendo sem recuar**: entre histogramas, uma classe cresce 1 MiB ou mais (ou 10% ou mais do total) e nunca volta. É candidata a vazamento.
+14. **Grande retentor**: um objeto segura 5% ou mais do heap. O achado diz se ele está preso a uma thread ou a um campo estático (precisa de heap dump HPROF analisado pelo MAT).
+15. **Piso após Full GC subindo**: o heap que sobra depois de cada Full GC aumenta continuamente, sinal clássico de vazamento (precisa de GC log).
+16. **Maior área de memória nativa** fora do heap Java (precisa de NMT).
+17. **Memória nativa crescendo** entre duas coletas de NMT (por exemplo Thread, Class/Metaspace ou Internal).
+
+### O que as vistas ajudam a investigar
+
+- **Quem retém memória e em qual código**: em "Da memória ao código" você segue objeto → frame → thread.
+- **Heap perto do limite**: compara heap em uso, comprometido e `-Xmx`, o que mostra risco de OutOfMemoryError.
+- **O processo cresce mas o heap não**: Heap vs. nativo separa o heap Java da memória nativa da JVM e mostra o que fica de fora (JNI, glibc).
+- **Sobrecarga de GC**: tempo em pausa, pausas longas e Full GCs frequentes.
+- **Vazamento de threads**: o número de threads cresce entre amostras ou coletas de NMT.
+- **Vazamento de classloader ou metaspace**: o número de classes carregadas cresce.
+- **`-Xmx` maior que o limite do contêiner**: a seção cgroup do javacore mostra o limite.
+- **Onde as threads se concentram**: flame graph e agrupamento por stack.
+- **Gargalos por papel de thread**: workers HTTP, executores e pools de JDBC, classificados pelos perfis de JBoss EAP, WebSphere, Spring Boot ou genérico.
+
+### Limites
+
+- Uma amostra só não separa uma espera momentânea de um travamento. Para isso são precisos 3 dumps com 5 a 10 s de intervalo.
+- PHD (OpenJ9) não tem referências, então não mostra memória retida nem liga objetos a threads.
+- NMT não enxerga memória de bibliotecas nativas.
+- As regras geram observações e hipóteses, nunca confirmações. Confirmar depende de você, a partir da evidência.
+
 ## Onde fica
 
 | Item | Local |
