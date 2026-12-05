@@ -299,9 +299,15 @@ td > .mono, td > span:not(.mono) > .mono { display: inline-block; min-width: 26c
 .help {
   display: inline-flex; align-items: center; justify-content: center; width: 15px; height: 15px; min-height: 0; border-radius: 50%;
   border: 1px solid color-mix(in srgb, var(--muted) 70%, transparent); color: var(--muted); background: none; font-size: 10px; font-weight: 600;
-  font-style: normal; font-family: var(--mono); line-height: 1; padding: 0; margin-left: 4px; cursor: help; vertical-align: middle; flex: none;
+  font-style: normal; line-height: 0; padding: 0; margin-left: 4px; cursor: help; vertical-align: -0.2em; flex: none;
   text-transform: none; letter-spacing: 0;
 }
+.help svg { width: 11px; height: 11px; display: block; fill: currentColor; pointer-events: none; }
+/* Rótulo + ícone de ajuda: o texto fica centralizado verticalmente com o ícone. */
+.th-l, span:has(> .help), b:has(> .help) { display: inline-flex; align-items: center; }
+.th-l { vertical-align: middle; }
+.finding dt, .grid2 dt { display: flex; align-items: center; align-self: start; min-height: 1.45em; }
+.finding dt .help, .grid2 dt .help, .th-l .help, span:has(> .help) > .help { vertical-align: 0; }
 .help:hover:not(:disabled) { color: var(--accent); border-color: var(--accent); background: none; }
 #tip {
   position: fixed; z-index: 100; max-width: 380px; background: var(--tip-bg); color: var(--tip-fg); border: 1px solid var(--tip-line);

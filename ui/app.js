@@ -79,7 +79,11 @@ import { createAssistant } from './assistant.js';
   // ---------- help / tooltips (Grafana-style: hover/focus summary, "Saiba mais" detail) ----------
   function helpBtn(key) {
     const e = S.help[key];
-    return h('button', { type: 'button', class: 'help', 'data-help': key, 'aria-label': `Ajuda: ${e ? e.t : key}`, text: 'i' });
+    // O "i" é desenhado (ponto + haste) em vez de vir de uma fonte: assim fica no centro óptico do círculo
+    // em qualquer família/tamanho de fonte do VS Code.
+    return h('button', { type: 'button', class: 'help', 'data-help': key, 'aria-label': `Ajuda: ${e ? e.t : key}` },
+      h('svg', { svg: true, viewBox: '0 0 16 16', 'aria-hidden': 'true', focusable: 'false' },
+        h('circle', { svg: true, cx: '8', cy: '4.6', r: '1.25' }), h('rect', { svg: true, x: '6.85', y: '7', width: '2.3', height: '5.6', rx: '1' })));
   }
   const lab = (text, key) => h('span', null, text, helpBtn(key));
   function showTip(btn) {
@@ -112,7 +116,7 @@ import { createAssistant } from './assistant.js';
     const thead = h('thead', null, h('tr', null, cols.map((c) => {
       const active = sort === c.k;
       const label = c.sortable ? h('button', { type: 'button', class: 'sort', onclick: () => onSort(c.k), text: c.label + (active ? (order === 'asc' ? ' ▲' : ' ▼') : '') }) : c.label;
-      return h('th', { scope: 'col', class: c.num ? 'num' : null, 'aria-sort': active ? (order === 'asc' ? 'ascending' : 'descending') : null }, label, helpBtn(c.help), c.filter || null);
+      return h('th', { scope: 'col', class: c.num ? 'num' : null, 'aria-sort': active ? (order === 'asc' ? 'ascending' : 'descending') : null }, h('span', { class: 'th-l' }, label, helpBtn(c.help)), c.filter || null);
     })));
     const tbody = h('tbody', null, rows.map((r) => {
       const key = rowKey ? rowKey(r) : null;
