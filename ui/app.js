@@ -996,7 +996,7 @@ import { createAssistant } from './assistant.js';
     const F = n.figures || {};
     const nf = (n.nmt && n.nmt.facts) || {};
     const src = (x) => (x ? x.src : null);
-    const tile = (title, help, value, hint, missing) => h('div', { class: `tile${missing ? ' off' : ''}` },
+    const tile = (title, help, value, hint, missing, tone) => h('div', { class: `tile${missing ? ' off' : ''}${tone ? ` t-${tone}` : ''}` },
       h('div', { class: 'tt' }, title, helpBtn(help)), h('div', { class: 'v', text: value }), h('div', { class: 'muted small', text: hint || '' }));
     const stTop = n.threads ? Object.entries(n.threads.byState).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([k, c]) => `${c} ${k}`).join(', ') : '';
     const gs = n.gc && n.gc.summary;
@@ -1008,7 +1008,7 @@ import { createAssistant } from './assistant.js';
       tile('Threads', 'nat.threads', nf.threads != null ? fmtN(nf.threads) : n.threads ? fmtN(n.threads.count) : '—', nf.threads != null ? `NMT; pilhas ${fmtB(nf.threadStackCommittedBytes)} comprometidas` : n.threads ? `thread dump: ${stTop}` : 'falta: thread dump ou NMT', nf.threads == null && !n.threads),
       tile('Classes', 'nat.classes', nf.classes != null ? fmtN(nf.classes) : n.heap ? fmtN(n.heap.classes) : '—', nf.classes != null ? 'carregadas (NMT)' : n.heap ? 'com instâncias no heap dump' : 'falta: NMT ou heap dump', nf.classes == null && !n.heap),
       tile('Sobrecarga de GC', 'gc.overhead', gs && gs.gcOverheadPct != null ? `${gs.gcOverheadPct}%` : '—', gs ? `${fmtN(gs.count)} pausas, maior ${fmtMs(gs.maxPauseMs)}` : 'falta: GC log', !(gs && gs.gcOverheadPct != null)),
-      tile('Piso após Full GC', 'gc.floor', gs ? (gs.risingFloorAfterFull ? 'subindo' : gs.fullCount ? 'estável' : 'sem Full GC') : '—', gs && (gs.floorsAfterFull || []).length ? (gs.floorsAfterFull || []).slice(-5).map(fmtB).join(' → ') : gs ? 'nenhum Full GC no log' : 'falta: GC log', !gs)));
+      tile('Piso após Full GC', 'gc.floor', gs ? (gs.risingFloorAfterFull ? 'subindo' : gs.fullCount ? 'estável' : 'sem Full GC') : '—', gs && (gs.floorsAfterFull || []).length ? (gs.floorsAfterFull || []).slice(-5).map(fmtB).join(' → ') : gs ? 'nenhum Full GC no log' : 'falta: GC log', !gs, gs && gs.risingFloorAfterFull ? 'warn' : null)));
     const gauge = heapGauge(F);
     if (gauge) out.push(h('h3', null, 'Heap: em uso × comprometido × limite', helpBtn('nat.gauge')), gauge);
     if (n.nmt && n.nmt.rows.length) out.push(h('h3', null, 'Composição da memória rastreada pela JVM (NMT)', helpBtn('nat.compose')), nmtStack(n.nmt));
