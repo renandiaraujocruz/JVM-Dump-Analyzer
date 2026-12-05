@@ -247,7 +247,11 @@ tr.sel > td, tr.sel:hover > td { background: var(--selected); }
 tr.sel > td:first-child { box-shadow: inset 3px 0 0 var(--focus); }
 tr[tabindex] { cursor: pointer; }
 tr[tabindex]:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
-.mono { font-family: var(--mono); font-size: 12px; word-break: break-all; }
+/* Nomes Java quebram entre segmentos (o JS insere <wbr> depois de . $ / ( ,); nunca letra a letra. */
+.mono { font-family: var(--mono); font-size: 12px; overflow-wrap: anywhere; }
+td.mono { min-width: 26ch; }
+td > .mono, td > span:not(.mono) > .mono { display: inline-block; min-width: 26ch; }
+.card li { overflow-wrap: anywhere; }
 .pager { display: flex; gap: 10px; align-items: center; margin: 8px 0; color: var(--muted); font-size: 12px; }
 
 /* ---------- chips, estados, selos ---------- */

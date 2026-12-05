@@ -232,6 +232,26 @@ import { createAssistant } from './assistant.js';
     render();
   }
   function go(view) { assistant.interrupt(); S.view = view; S.sel = null; S.xpKey = null; closeDrawer(); render(); $('#main').focus(); }
+  // Nomes Java (pacotes, classes, frames) não têm espaços: oferecemos pontos de quebra depois de . $ / ( , para que
+  // quebrem entre segmentos, e não letra a letra. <wbr> não entra no texto copiado.
+  const BREAK_AFTER = /([.$/(,])(?=[^\s.$/(,])/g;
+  function softBreaks(root) {
+    for (const el of root.querySelectorAll('.mono:not([data-wbr]), .card li:not([data-wbr])')) {
+      el.dataset.wbr = '';
+      const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+      const texts = [];
+      for (let n = walker.nextNode(); n; n = walker.nextNode()) if (n.data.length > 12 && /[.$/(,][^\s.$/(,]/.test(n.data)) texts.push(n);
+      for (const t of texts) {
+        const parts = t.data.split(BREAK_AFTER);
+        const frag = document.createDocumentFragment();
+        for (let i = 0; i < parts.length; i++) {
+          frag.append(parts[i]);
+          if (i % 2 === 1) frag.append(document.createElement('wbr'));
+        }
+        t.replaceWith(frag);
+      }
+    }
+  }
 
   function applyFocus(f, fromUser) {
     S.view = f.view || 'overview';
@@ -309,6 +329,7 @@ import { createAssistant } from './assistant.js';
       ? { key: active.dataset.focusKey, start: active.selectionStart, end: active.selectionEnd, direction: active.selectionDirection } : null;
     const scroll = [...main.querySelectorAll('.xp-body')].map((el) => ({ key: el.parentElement.dataset.xpKey, top: el.scrollTop, left: el.scrollLeft }));
     main.replaceChildren(...[nodes].flat(Infinity).filter((n) => n != null && n !== false));
+    softBreaks(main);
     enhance(main);
     graphObserver.disconnect();
     for (const box of main.querySelectorAll('.graphbox')) if (graphLayouts.has(box)) { graphLayouts.get(box)(); graphObserver.observe(box); }
@@ -654,6 +675,7 @@ import { createAssistant } from './assistant.js';
         { k: 'cpuMs', label: 'CPU', help: 'th.cpu', num: true, render: (x) => fmtMs(x.cpuMs) },
         { k: 'top', label: 'Topo', help: 'th.top', mono: true },
       ] }));
+    softBreaks(d);
     d.querySelector('h2').focus?.();
   }
 
