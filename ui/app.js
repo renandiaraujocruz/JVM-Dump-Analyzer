@@ -1242,21 +1242,22 @@ for (const el of document.querySelectorAll('[data-i18n-attr]')) for (const a of 
     const head = [h('h2', null, _t('Matriz thread × amostra'), helpBtn('step.matrix')), h('p', { class: 'lead', text: _t('Cada linha é uma thread, cada coluna uma amostra no tempo. A cor é o estado; o texto ao passar o mouse mostra o topo da stack. Linhas com a mesma cor e o mesmo topo em todas as colunas indicam stack repetida.') })];
     if (!mx.columns.length) return [...head, h('p', { class: 'empty', text: _t('Precisa de ao menos uma amostra de threads.') })];
     const states = [...new Set(mx.rows.flatMap((r) => r.cells.filter(Boolean).map((c) => c.state)))].sort();
-    const filtered = mx.rows.filter((r) => (!f.q || `${r.name} ${r.pool || ''} ${r.cells.filter(Boolean).map((c) => c.top || '').join(' ')}`.toLowerCase().includes(f.q.toLowerCase()))
+    const q = (f.q || '').toLowerCase();
+    const filtered = mx.rows.filter((r) => (!q || [r.name, r.pool || '', ...(r.frames || r.cells.filter(Boolean).map((c) => c.top || ''))].join('\n').toLowerCase().includes(q))
       && (!f.pool || (r.pool || '').toLowerCase().includes(f.pool.toLowerCase()))
-      && (!f.same || (f.same === 'same' ? r.sameStack : !r.sameStack))
+      && (!f.same || (f.same === 'same' ? r.repeated : f.same === 'same-any' ? r.sameStack : !r.sameStack))
       && r.cells.some((c) => c && !M.hidden.includes(c.state)));
     const rows = filtered.slice(0, M.limit || undefined);
     const legend = h('div', { class: 'legend' }, states.map((k) => h('button', { type: 'button', 'aria-pressed': String(!M.hidden.includes(k)), onclick: () => { M.hidden = M.hidden.includes(k) ? M.hidden.filter((v) => v !== k) : [...M.hidden, k]; render(); } }, h('i', { style: `background:${STATE_COLOR[k] || 'var(--st-other)'};height:10px` }), k)), h('span', { text: _t('vazio: ausente na amostra; células esmaecidas: estado desativado') }));
     const tbl = h('table', { class: 'matrix' }, h('thead', null, h('tr', null, h('th', { scope: 'col' }, _t('Thread'), helpBtn('mx.thread')), mx.columns.map((x) => h('th', { scope: 'col', title: x.label }, x.time || x.label, helpBtn('mx.sample'))), h('th', { scope: 'col' }, _t('Mesma stack'), helpBtn('mx.same')))),
       h('tbody', null, rows.map((r) => h('tr', { class: S.sel === r.key ? 'sel' : null, 'data-key': r.key }, h('th', { scope: 'row', class: 'mono', style: 'position:static' }, r.name),
         r.cells.map((c) => h('td', null, c ? h('button', { type: 'button', class: 'cell', 'data-thread-id': c.threadId, 'aria-label': `${r.name}: ${c.state}; ${c.top || ''}`, title: _t`${c.state}\n${c.top || ''}${c.cpuMs != null ? `\nCPU ${fmtMs(c.cpuMs)}` : ''}`, style: `background:${STATE_COLOR[c.state] || 'var(--st-other)'};opacity:${M.hidden.includes(c.state) ? 0.2 : 1}`, onclick: () => openThread(c.threadId) }) : h('span', { class: 'cell', 'aria-label': _t('ausente') }))),
-        h('td', { text: r.sameStack ? 'sim' : '' })))));
+        r.repeated ? h('td', { class: 'mx-same', text: _t('sim') }) : h('td', { class: 'muted', title: r.sameStack ? _t('Mesma stack, mas a thread é interna ou está ociosa em alguma amostra') : null, text: r.sameStack ? _t('sim (ociosa/interna)') : '' })))));
     tbl.style.zoom = M.zoom;
     const controls = h('div', { class: 'matrix-controls' }, h('div', { class: 'toolbar' },
       field(_t('Buscar thread ou frame'), 'thr.search', searchInput(f.q, (v) => { f.q = v; }, _t('Buscar na matriz'))),
       field(_t('Pool contém'), 'th.pool', searchInput(f.pool, (v) => { f.pool = v; }, _t('Filtrar pool na matriz'))),
-      field(_t('Mesma stack'), 'mx.same', select([['', _t('todas')], ['same', 'sim'], ['different', 'não']], f.same, (v) => { f.same = v; render(); }, _t('Filtrar mesma stack'))),
+      field(_t('Mesma stack'), 'mx.same', select([['', _t('todas')], ['same', _t('sim, em atividade')], ['same-any', _t('sim, incluindo ociosas e internas')], ['different', _t('não')]], f.same, (v) => { f.same = v; render(); }, _t('Filtrar mesma stack'))),
       field(_t('Limite de threads'), 'step.matrix', select([[100, '100'], [400, '400'], [1000, '1000'], [0, _t('todas (pode ficar lento)')]], M.limit, (v) => { M.limit = Number(v); render(); }, _t('Limite de threads na matriz'))),
       ...zoomControls(M, () => { tbl.style.zoom = M.zoom; })), legend,
       h('p', { class: 'muted', role: 'status', text: _t`Exibindo ${rows.length} de ${filtered.length} threads após os filtros (${mx.total} no caso). ${filtered.length - rows.length} fora do limite. Threads internas e ociosas por último.` }));

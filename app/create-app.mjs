@@ -731,9 +731,9 @@ export function createApp({ dataDir = defaultDataDir(), log = () => {}, engine =
   // ---------- data for the UI views (masked) ----------
   async function uiMatrix(caseId) {
     const { m } = await loadModel(caseId);
-    const mx = buildMatrix(m.samples.filter((s) => s.capabilities.monitors !== 'unavailable'), Infinity);
+    const mx = buildMatrix(m.samples.filter((s) => s.capabilities.monitors !== 'unavailable'), Infinity, { frames: true });
     mx.columns = mx.columns.map((c) => ({ ...c, label: sanitizeName(c.label) }));
-    mx.rows = mx.rows.map((r) => ({ ...r, name: sanitizeName(r.name), pool: sanitizeName(r.pool), cells: r.cells.map((c) => (c ? { ...c, top: c.top ? sanitizeName(c.top, 300) : null, sig: undefined } : null)) }));
+    mx.rows = mx.rows.map((r) => ({ ...r, name: sanitizeName(r.name), pool: sanitizeName(r.pool), frames: (r.frames || []).map((x) => sanitizeName(x, 300)), cells: r.cells.map((c) => (c ? { ...c, top: c.top ? sanitizeName(c.top, 300) : null, sig: undefined } : null)) }));
     return mx;
   }
   async function uiFlame(caseId, { snapshotId, mode = 'top-down', includeIdle = false } = {}) {

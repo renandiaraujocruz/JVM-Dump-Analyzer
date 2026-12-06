@@ -145,7 +145,7 @@
 
   "mx.thread": { "t": "Thread", "what": "Uma linha por thread (homônimas separadas).", "read": "Ordenadas por quantas amostras estão ocupadas." },
   "mx.sample": { "t": "Amostra", "what": "Coluna de uma amostra no tempo.", "read": "Clique numa célula para abrir a thread naquela amostra." },
-  "mx.same": { "t": "Mesma stack", "what": "Se a stack é idêntica em todas as amostras em que a thread aparece.", "read": "«sim» em thread ocupada sugere que ela não avançou.", "notProve": "Pode ser coincidência em código que repete o mesmo ponto." },
+  "mx.same": { "t": "Mesma stack", "what": "Se a stack é idêntica em todas as amostras em que a thread aparece. «sim» conta só threads em atividade (nem internas nem ociosas), o mesmo critério do achado «stack repetida»; threads ociosas quase sempre repetem a stack e aparecem como «sim (ociosa/interna)».", "read": "«sim» em thread em atividade sugere que ela não avançou.", "notProve": "Pode ser coincidência em código que repete o mesmo ponto." },
   "fl.mode": { "t": "Direção", "what": "top-down: base = origem da stack; bottom-up: base = frame em execução.", "read": "Use bottom-up para ver onde as threads estão; top-down para ver por qual caminho chegaram." },
   "fl.colors": { "t": "Cores", "what": "Bege (neutro) = JDK; azul = bibliotecas e servidor; vermelho = demais pacotes, em geral a aplicação.", "read": "Blocos vermelhos largos apontam o código da aplicação mais presente." },
 

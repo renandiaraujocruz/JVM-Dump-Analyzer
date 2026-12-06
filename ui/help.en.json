@@ -135,7 +135,7 @@
   "fd.export":{"t":"Evidence package","what":"Markdown and JSON with the overview and the findings, with masked values.","read":"Can be used in a report or handed to another analysis (e.g. spec-council)."},
   "mx.thread":{"t":"Thread","what":"One row per thread (same-name threads kept separate).","read":"Sorted by how many samples they are busy in."},
   "mx.sample":{"t":"Sample","what":"Column for one sample in time.","read":"Click a cell to open the thread in that sample."},
-  "mx.same":{"t":"Same stack","what":"Whether the stack is identical in every sample where the thread appears.","read":"«yes» for a busy thread suggests it did not move on.","notProve":"It may be a coincidence in code that repeats the same point."},
+  "mx.same":{"t":"Same stack","what":"Whether the stack is identical in every sample where the thread appears. «yes» counts only active threads (neither internal nor idle), the same criterion as the «repeated stack» finding; idle threads almost always repeat their stack and show as «yes (idle/internal)».","read":"«yes» for an active thread suggests it did not move on.","notProve":"It may be a coincidence in code that repeats the same point."},
   "fl.mode":{"t":"Direction","what":"top-down: base = origin of the stack; bottom-up: base = running frame.","read":"Use bottom-up to see where the threads are; top-down to see which path they took to get there."},
   "fl.colors":{"t":"Colors","what":"Beige (neutral) = JDK; blue = libraries and server; red = other packages, usually the application.","read":"Wide red blocks point to the application code that shows up most."},
   "nat.heap":{"t":"Heap","what":"Heap used according to the last heap dump.","read":"Compare it with NMT's committed memory to see the native share."},

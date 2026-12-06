@@ -73,12 +73,14 @@ function intervalMs(a, b) {
 }
 
 /** Thread × sample matrix (cells by threadKey, homonyms kept apart). */
-export function buildMatrix(samples, limit = 400) {
+/** opts.frames: also list, per row, every distinct frame seen (for searching by package). */
+export function buildMatrix(samples, limit = 400, opts = {}) {
   const rows = new Map();
   samples.forEach((s, i) => {
     for (const t of s.threads) {
       const k = threadKey(t);
-      if (!rows.has(k)) rows.set(k, { key: k, name: t.name, pool: t.pool, internal: t.internal, cells: new Array(samples.length).fill(null) });
+      if (!rows.has(k)) rows.set(k, { key: k, name: t.name, pool: t.pool, internal: t.internal || t.role === 'jvm-internal', cells: new Array(samples.length).fill(null), ...(opts.frames ? { frames: new Set() } : {}) });
+      if (opts.frames) for (const f of t.frames) rows.get(k).frames.add(f.text);
       rows.get(k).cells[i] = { threadId: t.id, state: t.state, stateRaw: t.stateRaw, idle: t.idle, top: t.frames[0] ? t.frames[0].text : null, sig: t.stackSig, cpuMs: t.cpuMs };
     }
   });
@@ -87,6 +89,9 @@ export function buildMatrix(samples, limit = 400) {
     const sigs = new Set(present.map((c) => c.sig));
     r.changes = Math.max(0, sigs.size - 1);
     r.sameStack = present.length > 1 && sigs.size === 1;
+    // the same criterion as the "stack-repetida" rule: not internal, not idle in any sample
+    r.repeated = r.sameStack && !r.internal && present.every((c) => !c.idle);
+    if (r.frames) r.frames = [...r.frames];
     r.busy = present.filter((c) => !c.idle).length;
     return r;
   }).sort((a, b) => Number(a.internal) - Number(b.internal) || b.busy - a.busy || (a.name < b.name ? -1 : 1));

@@ -127,3 +127,18 @@ test('JVM internal threads with Java frames are not reported as "repeated stack"
   assert.ok(!names.some((c) => c.includes('Attach API')));
 });
 
+test('matrix: "same stack" separates active threads from idle ones; frames are searchable', async () => {
+  const { buildMatrix } = await import('../analysis/case-model.mjs');
+  const fr = (...xs) => xs.map((text) => ({ text, raw: text }));
+  const busy = { name: 'http-nio-8080-exec-1', state: 'TIMED_WAITING', idle: false, frames: fr('java.lang.Thread.sleep', 'com.exemple.payment.PaymentGatewayClient.awaitSettlement'), stackSig: 'A' };
+  const idle = { name: 'http-nio-8080-exec-2', state: 'WAITING', idle: true, frames: fr('jdk.internal.misc.Unsafe.park'), stackSig: 'B' };
+  const samples = [1, 2].map((i) => ({ id: `s${i}`, label: `d${i}`, threads: [{ ...busy, id: `b${i}` }, { ...idle, id: `i${i}` }] }));
+  const mx = buildMatrix(samples, Infinity, { frames: true });
+  const row = (n) => mx.rows.find((r) => r.name === n);
+  assert.equal(row('http-nio-8080-exec-1').sameStack, true);
+  assert.equal(row('http-nio-8080-exec-1').repeated, true);
+  assert.equal(row('http-nio-8080-exec-2').sameStack, true);
+  assert.equal(row('http-nio-8080-exec-2').repeated, false);
+  assert.ok(row('http-nio-8080-exec-1').frames.includes('com.exemple.payment.PaymentGatewayClient.awaitSettlement'));
+  assert.equal(buildMatrix(samples).rows[0].frames, undefined);
+});
