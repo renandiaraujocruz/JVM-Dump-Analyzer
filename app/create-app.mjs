@@ -4,7 +4,8 @@ import fsp from 'node:fs/promises';
 import path from 'node:path';
 import { EventEmitter } from 'node:events';
 import { pipeline } from 'node:stream/promises';
-import { defaultDataDir, assertId, isId, newId, checkArtifactPath, checkRoot, safeJoin } from './paths.mjs';
+import { defaultDataDir, assertId, isId, newId, checkArtifactPath, checkRoot, safeJoin, listFolder } from './paths.mjs';
+import { describeRuntime, toHost, toLocal, isForeignPath, runtime } from './runtime.mjs';
 import { readDoc, writeDoc, withLock, dirSize, listFiles, partialHash, StoreError } from './store.mjs';
 import { audit, readAudit } from './audit.mjs';
 import { sanitizeName, maskText } from './mask.mjs';
@@ -57,7 +58,13 @@ export function createApp({ dataDir = defaultDataDir(), log = () => {}, engine =
       const cur = await getSettings();
       if (patch.allowedRoots !== undefined) {
         if (!Array.isArray(patch.allowedRoots) || patch.allowedRoots.length > 20) fail('invalid_input', tr('allowedRoots deve ser uma lista (até 20)'));
-        cur.allowedRoots = [...new Set(patch.allowedRoots.map((r) => checkRoot(r)))];
+        // Only folders being added are validated. A folder that was already allowed and has since disappeared
+        // (deleted, renamed, or not present where the server runs) must not block adding or removing others;
+        // it stays listed so the user can see it and remove it.
+        const prev = new Set(cur.allowedRoots);
+        // Stored as the user knows them (path on their computer), so the same settings work whether the canvas runs
+        // natively or in a container that shares the folder under another path.
+        cur.allowedRoots = [...new Set(patch.allowedRoots.map((r) => (prev.has(r) ? r : toHost(checkRoot(r)))))];
       }
       if (patch.masking !== undefined) cur.masking = !!patch.masking;
       if (patch.xmxGiB !== undefined) {
@@ -155,16 +162,25 @@ export function createApp({ dataDir = defaultDataDir(), log = () => {}, engine =
   }
 
   // ---------- artifacts ----------
-  const artifactInput = (d, a) => (a.source === 'path' ? a.path : safeJoin(caseDir(d.id), 'uploads', a.id, a.fileName));
+  // Paths are stored as the user's computer knows them (toHost), so a case works both natively and in a container.
+  const artifactInput = (d, a) => (a.source === 'path' ? toLocal(a.path) : safeJoin(caseDir(d.id), 'uploads', a.id, a.fileName));
+  function missingSourceMessage(a) {
+    if (a.source === 'path' && isForeignPath(a.path)) {
+      return runtime().container
+        ? tr`o arquivo ${a.path} não está numa pasta compartilhada com o contêiner do canvas; reinicie o canvas compartilhando essa pasta ou use o modo nativo`
+        : tr`o arquivo ${a.path} foi anexado com o canvas num contêiner e esse caminho só existe lá; reanexe o arquivo pelo caminho do seu computador`;
+    }
+    return tr('o arquivo original não está mais acessível');
+  }
 
   async function registerArtifact(caseId, { file, source, label, by, fileName, size, mtimeMs }) {
     const det = await detectFile(file);
     if (typeof det !== 'string') fail('unsupported', det.unsupported);
     const hash = await partialHash(file);
     const a = await mutateCase(caseId, (d) => {
-      const dup = d.artifacts.find((x) => x.hash === hash && x.size === size && (source !== 'path' || x.path === file));
+      const dup = d.artifacts.find((x) => x.hash === hash && x.size === size && (source !== 'path' || toLocal(x.path) === file));
       if (dup) return { ...dup, duplicate: true };
-      const art = { id: newId('a'), label: sanitizeName(label || fileName || path.basename(file), 120), type: det, source, size, mtimeMs, hash, addedAt: new Date().toISOString(), addedBy: by, status: isTriageType(det) ? 'pending' : 'added', revision: 1, ...(source === 'path' ? { path: file } : { fileName }) };
+      const art = { id: newId('a'), label: sanitizeName(label || fileName || path.basename(file), 120), type: det, source, size, mtimeMs, hash, addedAt: new Date().toISOString(), addedBy: by, status: isTriageType(det) ? 'pending' : 'added', revision: 1, ...(source === 'path' ? { path: toHost(file) } : { fileName }) };
       d.artifacts.push(art);
       return art;
     });
@@ -221,7 +237,7 @@ export function createApp({ dataDir = defaultDataDir(), log = () => {}, engine =
   async function checkIdentity(d, a) {
     const file = artifactInput(d, a);
     let st;
-    try { st = await fsp.stat(file); } catch { fail('source_missing', tr('o arquivo original não está mais acessível')); }
+    try { st = await fsp.stat(file); } catch { fail('source_missing', missingSourceMessage(a)); }
     if (st.size === a.size && Math.abs(st.mtimeMs - a.mtimeMs) < 2) return { file, changed: false };
     const hash = await partialHash(file);
     return { file, changed: hash !== a.hash, size: st.size, mtimeMs: st.mtimeMs, hash };
@@ -324,7 +340,18 @@ export function createApp({ dataDir = defaultDataDir(), log = () => {}, engine =
   }
   executeJob.cleanup = async (job) => { if (job.params.engine !== 'jdmpview-native') await engine.removeContainer?.(dockerEngine.containerName(job.id)); };
 
-  const queue = createQueue({ dataDir, execute: executeJob, onChange: (job) => { emit({ type: 'job', caseId: job.caseId, jobId: job.id, state: job.state, progress: job.progress }); cache.delete(job.caseId); }, log });
+  // Several canvas processes can share the data folder (native and container at the same time). A process only
+  // takes a job it can run: its engine is available here and the file's path makes sense on this system.
+  async function canRunJob(job) {
+    let d;
+    try { d = await readCase(job.caseId); } catch { return true; }
+    const a = d.artifacts.find((x) => x.id === job.artifactId);
+    if (!a) return true;
+    if (a.source === 'path' && isForeignPath(a.path)) return false;
+    if (job.params?.engine === 'jdmpview-native') return !!job.params.executable && fs.existsSync(job.params.executable);
+    return (await dockerInfoCached()).available && engine.contextReady();
+  }
+  const queue = createQueue({ dataDir, execute: executeJob, canRun: canRunJob, onChange: (job) => { emit({ type: 'job', caseId: job.caseId, jobId: job.id, state: job.state, progress: job.progress }); cache.delete(job.caseId); }, log });
   if (startQueue) queue.start();
 
   // ---------- model ----------
@@ -744,13 +771,31 @@ export function createApp({ dataDir = defaultDataDir(), log = () => {}, engine =
     return { label: sanitizeName(h.label), engine: h.engine, format: h.format, summary: h.summary, capabilities: h.capabilities, warnings: h.warnings, limits: h.limits, suspects: h.suspects, durationMs: h.durationMs, threads: h.threads.filter((t) => t.retained || t.locals.length).map((t) => ({ ...t, name: sanitizeName(t.name), frames: t.frames.map((f) => sanitizeName(f, 400)), locals: t.locals.map((l) => ({ ...l, frameText: sanitizeName(l.frameText, 400) })) })).sort((a, b) => (b.retained || 0) - (a.retained || 0)).slice(0, 300) };
   }
 
+  // Settings as the UI shows them: each allowed folder also in the form the user knows (path on their computer),
+  // whether it still exists, and where the canvas runs (native or container, and the folders it can see).
+  function settingsView(st) {
+    return { ...st, roots: st.allowedRoots.map((r) => ({ path: r, display: toHost(toLocal(r)), exists: fs.existsSync(toLocal(r)) })), runtime: describeRuntime() };
+  }
+  async function getSettingsView() { return settingsView(await getSettings()); }
+  async function updateSettingsView(patch) { return settingsView(await updateSettings(patch)); }
+  // UI only: the agent never browses. With caseId, files already attached by path to that case are marked.
+  async function browse(dir, caseId) {
+    const res = listFolder(dir || null, (await getSettings()).allowedRoots);
+    if (caseId && res.entries) {
+      const d = await readCase(caseId);
+      const attached = new Set(d.artifacts.filter((a) => a.source === 'path').map((a) => toLocal(a.path)));
+      for (const e of res.entries) if (attached.has(e.path)) e.inCase = true;
+    }
+    return res;
+  }
+
   async function health() {
     const docker = await dockerInfoCached();
     return { docker, engineFiles: engine.contextReady(), dataDir, node: process.version, platform: process.platform, queueOwner: queue.owner, runningJob: queue.running()?.id || null };
   }
 
   return {
-    dataDir, events, getSettings, updateSettings, createCase, listCases, readCase, configureCase,
+    dataDir, events, getSettings, updateSettings, getSettingsView, updateSettingsView, browse, createCase, listCases, readCase, configureCase,
     addArtifactByPath, addArtifactUpload, getArtifact, analyze, status, query, getThread, getOverview,
     addFinding, reviewFinding, getInstance, setInstance, focus, requestDiscard, cancelDiscard, executeDiscard,
     exportEvidence, reveal, uiMatrix, uiFlame, uiLockGraph, uiNative, uiHeap, health, loadModel,

@@ -6,7 +6,9 @@ import path from 'node:path';
 import { ROOT, tmpDir, makeApp, writeFix } from './helpers.mjs';
 import { validateFinding } from '../analysis/findings.mjs';
 import { FORBIDDEN_TERMS } from '../analysis/links.mjs';
-import { checkArtifactPath } from '../app/paths.mjs';
+import { checkArtifactPath, checkRoot, cleanUserPath, listFolder } from '../app/paths.mjs';
+import { parsePathMap, toLocal, toHost, engineHostPath, isForeignPath } from '../app/runtime.mjs';
+import { createQueue } from '../app/queue.mjs';
 import { writeDoc, readDoc } from '../app/store.mjs';
 
 const good = () => ({
@@ -106,4 +108,69 @@ test('tooltips (V11): every help key used by the UI exists, and every entry is c
     assert.ok(h && typeof h.t === 'string' && typeof h.what === 'string' && h.what.length > 10, `${k}: t/what`);
     assert.ok(typeof h.read === 'string' || typeof h.notProve === 'string', `${k}: como ler / o que não prova`);
   }
+});
+
+test('pasted paths: surrounding quotes and spaces are removed ("Copy as path" on Windows)', () => {
+  const root = tmpDir();
+  assert.equal(cleanUserPath(`  "${root}"  `), root);
+  assert.equal(cleanUserPath(`'${root}'`), root);
+  assert.equal(checkRoot(`"${root}"`), fs.realpathSync.native(root));
+  const f = writeFix(root, 'q.txt', 'x');
+  assert.equal(checkArtifactPath(` "${f}" `, [root]).size, 1);
+});
+
+test('a path from another operating system explains where the server runs instead of "must be absolute"', () => {
+  const foreign = process.platform === 'win32' ? '/var/dumps' : 'C:\\Users\\x\\dumps';
+  assert.throws(() => checkRoot(foreign), (e) => e.code === 'path_rejected' && String(e.message).includes(foreign) && /(Linux|macOS|Windows|contêiner)/.test(String(e.message)));
+  assert.throws(() => checkRoot('dumps'), (e) => e.code === 'path_rejected' && /absolut/.test(String(e.message)));
+});
+
+test('paths of the user\'s computer are translated through the container shares (JDA_PATH_MAP)', () => {
+  const rt = { mappings: parsePathMap('C:\\Users\\ana\\Projeto=/w; D:\\dumps=/dumps') };
+  assert.equal(toLocal('C:\\Users\\ana\\Projeto\\examples\\01-deadlock (Spring Boot)\\jstack-1.txt', rt), '/w/examples/01-deadlock (Spring Boot)/jstack-1.txt');
+  assert.equal(toLocal('c:/users/ana/projeto/examples', rt), '/w/examples');
+  assert.equal(toLocal('D:\\dumps', rt), '/dumps');
+  assert.equal(toLocal('C:\\Users\\ana\\ProjetoX\\a.txt', rt), 'C:\\Users\\ana\\ProjetoX\\a.txt');
+  assert.equal(toHost('/w/examples/x.txt', rt), 'C:\\Users\\ana\\Projeto\\examples\\x.txt');
+  assert.equal(toHost('/tmp/other', rt), '/tmp/other');
+});
+
+test('file browser: lists only inside allowed folders, folders first, with a hint when a path is wrong', () => {
+  const root = tmpDir();
+  fs.mkdirSync(path.join(root, '02-b')); fs.mkdirSync(path.join(root, '01-a'));
+  writeFix(path.join(root, '01-a'), 'jstack-1.txt', 'x');
+  writeFix(root, 'notes.txt', 'y');
+  assert.equal(listFolder(null, [root]).roots.length, 1);
+  const l = listFolder(root, [root]);
+  assert.deepEqual(l.entries.map((e) => e.name), ['01-a', '02-b', 'notes.txt']);
+  assert.equal(listFolder(path.join(root, '01-a'), [root]).entries[0].name, 'jstack-1.txt');
+  assert.throws(() => listFolder(tmpDir(), [root]), (e) => e.code === 'path_rejected');
+  assert.throws(() => checkArtifactPath(path.join(root, 'jstack-1.txt'), [root]), (e) => e.code === 'path_rejected' && String(e.message).includes('01-a'));
+});
+
+test('container: the heap engine mounts paths of the host (shares and data folder); foreign paths are recognized', () => {
+  const env = { JDA_DATA_HOST: 'C:\\Users\\ana\\.copilot\\extension-data\\jda', JDA_DATA_DIR: '/data' };
+  const rt = { os: 'linux', container: true, mappings: parsePathMap('C:\\dumps=/mnt/dumps') };
+  assert.equal(engineHostPath('/mnt/dumps/heap.hprof', env, rt), 'C:\\dumps\\heap.hprof');
+  assert.equal(engineHostPath('/data/cases/c1/work/a1/r1', env, rt), 'C:\\Users\\ana\\.copilot\\extension-data\\jda\\cases\\c1\\work\\a1\\r1');
+  assert.equal(engineHostPath('/tmp/x', env, rt), null);
+  assert.equal(engineHostPath('/tmp/x', env, { ...rt, container: false }), '/tmp/x');
+  assert.equal(isForeignPath('C:\\dumps\\heap.hprof', rt), false);
+  assert.equal(isForeignPath('C:\\elsewhere\\heap.hprof', rt), true);
+  assert.equal(isForeignPath('/mnt/dumps/heap.hprof', { os: 'win32', container: false, mappings: [] }), true);
+});
+
+test('queue: a process only takes the jobs it can run (native and container share the data folder)', async () => {
+  const dataDir = tmpDir();
+  const ran = [];
+  const q = createQueue({ dataDir, execute: async (j) => { ran.push(j.id); return {}; }, canRun: async (j) => j.params.here });
+  const { job: other } = await q.enqueue({ caseId: 'c', artifactId: 'a1', revision: 1, kind: 'hprof', params: { here: false } });
+  await q.tick();
+  assert.equal((await q.list()).find((j) => j.id === other.id).state, 'queued');
+  const { job: mine } = await q.enqueue({ caseId: 'c', artifactId: 'a2', revision: 1, kind: 'hprof', params: { here: true } });
+  await q.tick();
+  for (let i = 0; i < 50 && !ran.length; i++) await new Promise((r) => setTimeout(r, 20));
+  assert.deepEqual(ran, [mine.id]);
+  assert.equal((await q.list()).find((j) => j.id === other.id).state, 'queued');
+  q.stop();
 });

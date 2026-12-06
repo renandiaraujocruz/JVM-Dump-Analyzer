@@ -83,7 +83,7 @@ Se `COPILOT_HOME` estiver definido, use `$COPILOT_HOME/extensions/jvm-dump-analy
 
 ## Fluxo na interface
 
-1. **Artefatos**: arraste os arquivos ou informe um caminho dentro de uma pasta permitida. Os formatos de texto são triados na hora; heap dumps têm o botão **Aprofundar**.
+1. **Artefatos**: duas formas de adicionar arquivos. **Enviar arquivos** (arrastar ou escolher; o canvas guarda uma cópia) funciona em qualquer ambiente, sem configurar nada. **Usar de uma pasta do seu computador** navega pelas pastas permitidas, mostra o tipo detectado de cada arquivo e anexa os marcados sem copiá-los — o melhor para heap dumps grandes. Os formatos de texto são triados na hora; heap dumps têm o botão **Aprofundar**.
 2. **Visão geral**: o que sabemos, o que não sabemos, o que estes artefatos não dizem e o próximo passo. Mostra também amostras, cobertura e perfil de plataforma (JBoss EAP, WebSphere, Spring Boot ou genérico).
 3. **Threads**: filtros, ordenação, busca dentro das stacks e agrupamento por stack. O detalhe da thread traz os frames, os locks, os elos e a mesma thread nas outras amostras.
 4. **Locks**: grafo e tabela. Separa o deadlock declarado pela JVM do ciclo inferido.
@@ -94,7 +94,7 @@ Vistas extras:
 - **Matriz thread × amostra**
 - **Flame graph** (top-down e bottom-up)
 - **Heap vs. nativo**: números-chave por fonte (heap dump, histograma, thread dump, GC log, NMT, javacore), heap em uso × comprometido × limite, composição do NMT, leituras cruzadas, variação entre coletas NMT, pausas de GC e o que os artefatos do caso não medem, com os comandos de coleta. Coletas NMT são ordenadas pela data de modificação do arquivo. GC log: log unificado do JDK 9+ (`-Xlog:gc`, inclusive G1 com várias causas entre parênteses); NMT: `summary` e `summary.diff`.
-- **Configurações** (pastas permitidas, Xmx do MAT, limite de upload, idioma, saúde do ambiente, casos e registro)
+- **Configurações** (onde o canvas está rodando, pastas permitidas, Xmx do MAT, limite de upload, idioma, saúde do ambiente, casos e registro)
 
 Todo campo tem um ⓘ. Passar o mouse mostra o resumo; clicar mostra o detalhe (o que é, como ler, valor esperado, armadilha, fonte e o que o dado **não** prova). Os textos ficam em `ui/help.pt-BR.json` e `ui/help.en.json`.
 
@@ -196,6 +196,31 @@ Sem o Copilot, com Node.js 22+:
 ```
 
 Abra a URL impressa. `JDA_PORT` fixa a porta. Os dados são os mesmos do canvas.
+
+### Em contêiner (sem precisar de Node.js)
+
+Numa máquina que só tem Docker, rode o canvas num contêiner e compartilhe as pastas onde ficam os dumps:
+
+```powershell
+./jda-docker.ps1 C:\dumps D:\incidentes    # Windows
+```
+```sh
+./jda-docker.sh ~/dumps /var/incidentes      # Linux / macOS
+```
+
+Sem pastas, a pasta `examples` do repositório é compartilhada. As pastas são compartilhadas só para leitura, os casos ficam na mesma pasta de dados do modo nativo e a porta é 47123 (`-Port` / `JDA_PORT` para mudar). A análise profunda de heap dumps também funciona: o script dá ao canvas acesso ao Docker do seu computador (o socket), e o canvas inicia o Eclipse MAT em outro contêiner, como no modo nativo. Na primeira vez é construída uma pequena imagem do canvas (Node.js e o cliente do Docker, a partir de `container/Dockerfile`); sem internet, usa `node:22-alpine`, sem a análise profunda.
+
+## Seus arquivos: nativo ou contêiner
+
+O canvas pode rodar no seu computador (Copilot ou `./jda.ps1`) ou num contêiner (`./jda-docker.ps1`, ou quando o agente o inicia assim). A interface é a mesma e sempre usa **os caminhos do seu computador**:
+
+- O indicador no topo e **Configurações → Onde o canvas está rodando** dizem qual modo está ativo. No contêiner, listam as pastas do seu computador que ele enxerga, cada uma com um botão **Permitir esta pasta**.
+- As **pastas permitidas** são guardadas como caminhos do seu computador, então as mesmas configurações valem nos dois modos. Uma pasta que não está disponível onde o canvas roda fica marcada como *não encontrada* e não atrapalha as outras.
+- Quando um caminho está errado, a mensagem diz por quê: um arquivo que não existe mostra o que há na pasta mais próxima; uma pasta não compartilhada com o contêiner diz quais pastas estão compartilhadas.
+
+Quem inicia o canvas num contêiner declara as pastas compartilhadas em `JDA_PATH_MAP` (`<caminho no seu computador>=<caminho no contêiner>`, separados por `;`); `jda-docker.ps1` / `jda-docker.sh` fazem isso por você. Um agente que inicia o canvas em contêiner deve usar esses scripts, ou passar as mesmas variáveis (`JDA_PATH_MAP`, `JDA_RUNTIME=container`, `JDA_BIND_HOST=0.0.0.0`, `JDA_PUBLIC_HOST=127.0.0.1`, `JDA_PORT`; para a análise profunda, também o socket do Docker e `JDA_DATA_HOST`, o caminho da pasta de dados no seu computador).
+
+O canvas nativo e o de contêiner podem rodar ao mesmo tempo na mesma pasta de dados: cada um só pega as análises de heap que consegue executar, e os caminhos anexados de uma pasta são guardados como caminhos do seu computador, então um caso funciona nos dois modos.
 
 ## Limitações
 

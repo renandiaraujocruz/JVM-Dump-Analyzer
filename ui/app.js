@@ -225,7 +225,8 @@ for (const el of document.querySelectorAll('[data-i18n-attr]')) for (const a of 
   function resizable(root) {
     for (const tbl of root.querySelectorAll('table')) {
       const row = tbl.tHead && tbl.tHead.rows[0];
-      if (!row || tbl.dataset.colKey) continue;
+      // o navegador de arquivos tem larguras próprias (CSS), sem alças
+      if (!row || tbl.dataset.colKey || tbl.closest('.fb-list')) continue;
       const key = tableKey(tbl);
       tbl.dataset.colKey = key;
       const ths = [...row.cells];
@@ -273,7 +274,7 @@ for (const el of document.querySelectorAll('[data-i18n-attr]')) for (const a of 
     enhancing = true;
     try {
       for (const el of root.querySelectorAll('.xp-src, table, pre.text')) {
-        if (el.closest('.xp, details, .finding, dialog')) continue;
+        if (el.closest('.xp, details, .finding, dialog, .fb-list')) continue;
         const title = xpTitle(el);
         const nth = root.querySelectorAll(`.xp[data-xp-t="${CSS.escape(title)}"]`).length;
         const btn = h('button', { type: 'button', class: 'xp-btn', 'aria-expanded': 'false', title: _t('Ocupar a tela inteira para ver melhor (Esc fecha)') }, h('span', { class: 'xp-ico', 'aria-hidden': 'true', text: '⤢' }), h('span', { class: 'xp-lbl', text: _t('Expandir') }));
@@ -508,7 +509,17 @@ for (const el of document.querySelectorAll('[data-i18n-attr]')) for (const a of 
       dlg.showModal();
     });
   }
-  function alertBox(msg) { const m = $('#main'); m.prepend(h('div', { class: 'errbox', role: 'alert', text: msg })); }
+  // Aviso de erro no topo da vista: substitui o anterior (não empilha), pode ser fechado e rola até ficar visível.
+  // Some também na próxima renderização da vista (ex.: depois de salvar com sucesso).
+  function alertBox(msg) {
+    const m = $('#main');
+    for (const old of m.querySelectorAll(':scope > .errbox.alert-msg')) old.remove();
+    const box = h('div', { class: 'errbox alert-msg', role: 'alert' },
+      h('span', { class: 'alert-text', text: msg }),
+      h('button', { type: 'button', class: 'iconbtn alert-close', 'aria-label': _t('Fechar aviso'), title: _t('Fechar aviso'), onclick: () => box.remove(), text: '✕' }));
+    m.prepend(box);
+    box.scrollIntoView({ block: 'nearest' });
+  }
 
   // ---------- discard banner (preview by agent or user → human click with nonce) ----------
   function renderBanner() {
@@ -540,6 +551,125 @@ for (const el of document.querySelectorAll('[data-i18n-attr]')) for (const a of 
   }
 
   // ---------- 1. Artefatos ----------
+  // ---------- arquivos do computador do usuário: ambiente, pastas permitidas e navegador ----------
+  const OS_NAME = { win32: 'Windows', darwin: 'macOS', linux: 'Linux' };
+  const rtInfo = () => (S.settings && S.settings.runtime) || { os: 'linux', container: false, shares: [] };
+  /** Exemplo de caminho no formato do computador do usuário (Windows quando ele usa Windows). */
+  function hostExample(win, unix) {
+    const r = rtInfo();
+    return (r.hostOs || r.os) === 'win32' ? win : unix;
+  }
+  async function permitFolder(p) {
+    try {
+      S.settings = await api('PUT', '/api/settings', { allowedRoots: [...(S.settings ? S.settings.allowedRoots : []), p] });
+      say(_t('Pasta permitida.'));
+      return true;
+    } catch (e) { alertBox(e.message); return false; }
+  }
+  /** "Onde o canvas está rodando": nativo ou contêiner, e quais pastas do computador ele enxerga. */
+  function runtimeBox({ compact = false } = {}) {
+    const r = rtInfo();
+    const allowed = new Set((S.settings ? S.settings.roots : []).map((x) => x.display));
+    if (!r.container) {
+      return h('div', { class: 'runtime-box' },
+        h('p', null, h('b', { text: _t`No próprio computador (${OS_NAME[r.os] || r.os}).` }), ' ', _t`Use os caminhos como aparecem no seu computador, por exemplo ${hostExample('C:\\dumps', '/var/dumps')}.`));
+    }
+    if (!r.shares.length) {
+      return h('div', { class: 'runtime-box' },
+        h('p', null, h('b', { text: _t('Num contêiner Docker (Linux).') }), ' ', _t('Nenhuma pasta do seu computador foi compartilhada com ele: envie os arquivos pela tela de Artefatos, ou peça ao agente para reiniciar o canvas compartilhando a pasta onde ficam os dumps.')));
+    }
+    return h('div', { class: 'runtime-box' },
+      h('p', null, h('b', { text: _t('Num contêiner Docker (Linux).') }), ' ', _t('Ele enxerga só as pastas do seu computador que foram compartilhadas ao iniciá-lo:')),
+      h('ul', { class: 'share-list' }, r.shares.map((s) => h('li', null,
+        h('span', { class: 'mono', text: s.host }),
+        compact ? null : h('span', { class: 'muted small', text: _t` (no contêiner: ${s.local})` }), ' ',
+        allowed.has(s.host) ? h('span', { class: 'chip', text: _t('permitida') })
+          : h('button', { type: 'button', onclick: async () => { if (await permitFolder(s.host)) { S.br.dir = null; render(); } }, text: _t('Permitir esta pasta') })))),
+      compact ? null : h('p', { class: 'muted small', text: _t('Para usar outra pasta, peça ao agente para reiniciar o canvas compartilhando-a, ou envie os arquivos pela tela de Artefatos.') }));
+  }
+  S.br = { dir: null, sel: new Set() };
+  /** Navegador das pastas permitidas: entra nas pastas, marca arquivos e anexa sem copiar. */
+  async function fileBrowser() {
+    const roots = S.settings ? S.settings.roots : [];
+    const usable = roots.filter((r) => r.exists);
+    if (!usable.length) {
+      const r = rtInfo();
+      const rootIn = h('input', { type: 'text', size: 40, placeholder: hostExample('C:\\dumps', '/var/dumps'), 'aria-label': _t('Pasta onde ficam os dumps'),
+        onkeydown: async (e) => { if (e.key === 'Enter' && rootIn.value.trim() && await permitFolder(rootIn.value.trim())) render(); } });
+      return [
+        h('p', { text: _t('Primeiro, permita a pasta onde ficam os dumps. O canvas só lê arquivos dentro de pastas que você permitiu.') }),
+        r.container ? runtimeBox({ compact: true }) : null,
+        !r.container || r.shares.length ? h('div', { class: 'toolbar' }, field(_t('Pasta do seu computador'), 'set.roots', rootIn),
+          h('button', { type: 'button', onclick: async () => { if (rootIn.value.trim() && await permitFolder(rootIn.value.trim())) render(); }, text: _t('Permitir pasta') })) : null,
+      ];
+    }
+    if (!S.br.dir && usable.length === 1) S.br.dir = usable[0].path;
+    let L = null;
+    if (S.br.dir) {
+      try { L = await api('GET', `/api/browse?dir=${encodeURIComponent(S.br.dir)}${S.caseId ? `&caseId=${encodeURIComponent(S.caseId)}` : ''}`); } catch { S.br.dir = null; }
+    }
+    const open = async (dir) => { S.br.dir = dir; S.br.sel.clear(); const box = $('#browserBox'); if (box) box.replaceChildren(...[await fileBrowser()].flat(Infinity).filter(Boolean)); };
+    if (!L) {
+      return h('ul', { class: 'fb-roots' }, usable.map((r) => h('li', null, h('button', { type: 'button', class: 'link fb-dir', onclick: () => open(r.path) }, h('span', { class: 'fb-ico fb-ico-dir', 'aria-hidden': 'true' }), h('span', { class: 'mono', text: r.display })))));
+    }
+    const sel = S.br.sel;
+    // Arquivos que o canvas reconhece (mesma detecção do anexo) e que ainda não estão no caso podem ser marcados.
+    const files = L.entries.filter((e) => !e.dir);
+    const canPick = (e) => !e.inCase && !e.unsupported;
+    const pickable = files.filter(canPick);
+    const count = h('span', { class: 'muted small' });
+    const attachBtn = h('button', { type: 'button', class: 'primary', disabled: true });
+    const refresh = () => { attachBtn.disabled = !sel.size; attachBtn.textContent = sel.size ? _t`Anexar ${sel.size} arquivo(s)` : _t('Marque os arquivos para anexar'); count.textContent = files.length ? _t`${pickable.length} de ${files.length} arquivo(s) podem ser anexados` : _t('nenhum arquivo nesta pasta'); };
+    attachBtn.onclick = async () => {
+      const list = [...sel];
+      let ok = 0; let dup = 0; const errs = [];
+      attachBtn.disabled = true;
+      for (const p of list) {
+        say(_t`Anexando ${ok + dup + errs.length + 1} de ${list.length}…`);
+        try { const a = await api('POST', C('artifacts'), { path: p }); if (a.duplicate) dup++; else ok++; } catch (e) { errs.push(e.message); }
+      }
+      sel.clear();
+      say(_t`Anexados: ${ok}; já estavam no caso: ${dup}; com erro: ${errs.length}.`);
+      await render();
+      if (errs.length) alertBox(errs.join(' · '));
+    };
+    const crumbs = h('div', { class: 'fb-crumbs', role: 'navigation', 'aria-label': _t('Pasta atual') }, // <div>: o CSS do menu em telas estreitas vale para todo <nav>
+     
+      usable.length > 1 ? [h('button', { type: 'button', class: 'link', onclick: () => open(null), text: _t('Pastas permitidas') }), h('span', { class: 'muted', text: ' / ' })] : null,
+      L.crumbs.map((c, i) => [i ? h('span', { class: 'muted', text: ' / ' }) : null,
+        i === L.crumbs.length - 1 ? h('b', { class: 'mono', text: c.name }) : h('button', { type: 'button', class: 'link mono', onclick: () => open(c.path), text: c.name })]));
+    const rows = L.entries.map((e) => {
+      if (e.dir) {
+        return h('tr', null, h('td', null), h('td', null, h('button', { type: 'button', class: 'link fb-dir', onclick: () => open(e.path) }, h('span', { class: 'fb-ico fb-ico-dir', 'aria-hidden': 'true' }), e.name)), h('td', { class: 'muted small', text: _t('pasta') }), h('td', { class: 'num muted', text: '—' }), h('td', { class: 'muted small', text: new Date(e.mtimeMs).toLocaleString(LOCALE, { dateStyle: 'short', timeStyle: 'short' }) }));
+      }
+      const already = !!e.inCase;
+      const ok = canPick(e);
+      const cb = h('input', { type: 'checkbox', 'aria-label': _t`Selecionar ${e.name}`, checked: ok && sel.has(e.path), disabled: !ok, onchange: (ev) => { if (ev.target.checked) sel.add(e.path); else sel.delete(e.path); refresh(); } });
+      const typeCell = already ? h('span', { class: 'chip', text: _t('já está no caso') })
+        : e.type ? h('span', { text: TYPE_LABEL[e.type] || e.type })
+          : e.unsupported ? h('span', { class: 'muted', title: e.unsupported, text: _t('não é um artefato reconhecido') }) : h('span', { class: 'muted', text: '—' });
+      return h('tr', { class: `fb-file${ok ? '' : ' fb-off'}`, onclick: (ev) => { if (ok && ev.target !== cb) { cb.checked = !cb.checked; cb.dispatchEvent(new Event('change')); } } },
+        h('td', null, cb), h('td', null, h('span', { class: 'fb-ico fb-ico-file', 'aria-hidden': 'true' }), e.name), h('td', null, typeCell), h('td', { class: 'num', text: fmtB(e.size) }), h('td', { class: 'muted small', text: new Date(e.mtimeMs).toLocaleString(LOCALE, { dateStyle: 'short', timeStyle: 'short' }) }));
+    });
+    const tbl = h('div', { class: 'fb-list' }, h('table', { class: 'fb-table' },
+      h('thead', null, h('tr', null, h('th', null, pickable.length ? h('input', { type: 'checkbox', 'aria-label': _t('Marcar todos os artefatos reconhecidos'), title: _t('Marcar todos os artefatos reconhecidos'), checked: pickable.every((f) => sel.has(f.path)),
+        onchange: (ev) => { for (const f of pickable) { if (ev.target.checked) sel.add(f.path); else sel.delete(f.path); } for (const c of tbl.querySelectorAll('tbody input[type=checkbox]:not(:disabled)')) c.checked = ev.target.checked; refresh(); } }) : null),
+        h('th', { text: _t('Nome') }), h('th', { text: _t('Tipo') }), h('th', { class: 'num', text: _t('Tamanho') }), h('th', { text: _t('Modificado') }))),
+      h('tbody', null, rows.length ? rows : h('tr', null, h('td', { colspan: '5', class: 'muted', text: _t('Pasta vazia.') })))));
+    refresh();
+    return [crumbs, tbl, L.truncated ? h('p', { class: 'muted small', text: _t('Mostrando os primeiros 1 000 itens desta pasta.') }) : null,
+      h('div', { class: 'row fb-actions' }, attachBtn, count, h('span', { class: 'spacer' }), h('button', { type: 'button', class: 'link', onclick: () => go('settings'), text: _t('Gerenciar pastas permitidas') }))];
+  }
+
+  /** Indicador no topo: onde o canvas está rodando (leva a Configurações). */
+  function runtimeChip() {
+    const r = rtInfo();
+    const text = r.container ? _t('Contêiner Linux') : (OS_NAME[r.os] || r.os);
+    const old = $('.top .runtime-chip'); if (old) old.remove();
+    $('.top').append(h('button', { type: 'button', class: 'runtime-chip', title: _t('Onde o canvas está rodando (abre Configurações)'), onclick: () => go('settings') },
+      h('span', { class: 'rt-dot', 'aria-hidden': 'true' }), text));
+  }
+
   async function vArtifacts() {
     const st = S.status;
     const fileIn = h('input', { type: 'file', multiple: true, class: 'sr', id: 'fileIn', onchange: (e) => upload([...e.target.files]) });
@@ -549,11 +679,22 @@ for (const el of document.querySelectorAll('[data-i18n-attr]')) for (const a of 
       ondrop: (e) => { e.preventDefault(); drop.classList.remove('over'); upload([...e.dataTransfer.files]); } },
     h('b', { text: _t('Solte os arquivos aqui ou clique para escolher') }), h('br'),
     _t('thread dumps (jstack, jcmd, kill -3), javacore, histogramas, GC log, NMT, heap dumps (.hprof, .phd). O tipo é detectado pelo conteúdo.'), fileIn);
-    const pathIn = h('input', { type: 'text', placeholder: _t('C:\\dumps\\app\\heap.hprof ou /var/dumps/javacore.txt'), size: 60, 'aria-label': _t('Caminho do arquivo') });
+    const pathIn = h('input', { type: 'text', placeholder: hostExample('C:\\dumps\\app\\heap.hprof', '/var/dumps/heap.hprof'), size: 60, 'aria-label': _t('Caminho do arquivo'),
+      onkeydown: (e) => { if (e.key === 'Enter') addPath(); } });
     const addPath = async () => {
       if (!pathIn.value.trim()) return;
-      try { say(_t('Anexando…')); const a = await api('POST', C('artifacts'), { path: pathIn.value.trim() }); say(a.duplicate ? _t('Este arquivo já estava no caso.') : `Anexado: ${a.label}`); pathIn.value = ''; render(); } catch (e) { alertBox(e.message); }
+      try { say(_t('Anexando…')); const a = await api('POST', C('artifacts'), { path: pathIn.value.trim() }); say(a.duplicate ? _t('Este arquivo já estava no caso.') : _t`Anexado: ${a.label}`); pathIn.value = ''; render(); } catch (e) { alertBox(e.message); }
     };
+    const uploadCard = h('section', { class: 'card src-card', 'aria-label': _t('Enviar arquivos') },
+      h('h3', null, _t('Enviar arquivos'), helpBtn('art.upload')),
+      h('p', { class: 'muted small', text: _t('O canvas guarda uma cópia na pasta do caso. Funciona em qualquer ambiente; para dumps muito grandes, prefira usar de uma pasta.') }),
+      drop);
+    const folderCard = h('section', { class: 'card src-card', 'aria-label': _t('Usar de uma pasta do seu computador') },
+      h('h3', null, _t('Usar de uma pasta do seu computador'), helpBtn('art.path')),
+      h('p', { class: 'muted small', text: _t('Sem copiar: o canvas lê cada arquivo onde ele está. Ideal para heap dumps grandes.') }),
+      h('div', { id: 'browserBox' }, await fileBrowser()),
+      h('details', { class: 'paste-path' }, h('summary', { text: _t('Colar um caminho') }),
+        h('div', { class: 'toolbar' }, field(_t('Caminho do arquivo no seu computador'), 'art.pastePath', pathIn), h('button', { type: 'button', onclick: addPath, text: _t('Anexar') }))));
     const rows = st.artifacts;
     const tbl = rows.length ? table({
       caption: _t('Artefatos do caso'), rowKey: (a) => a.id, selected: S.sel,
@@ -572,9 +713,7 @@ for (const el of document.querySelectorAll('[data-i18n-attr]')) for (const a of 
     return [
       h('h2', null, _t('1 · Artefatos'), helpBtn('step.artifacts')),
       h('p', { class: 'lead', text: _t('Anexe os arquivos do problema. Formatos de texto passam pela triagem na hora; heap dumps precisam de "Aprofundar", usando o motor configurado, e podem levar minutos.') }),
-      drop,
-      h('div', { class: 'toolbar' }, field(_t('Ou informe o caminho (dentro de uma pasta permitida)'), 'art.path', pathIn), h('button', { type: 'button', onclick: addPath, text: _t('Anexar por caminho') }),
-        h('button', { type: 'button', class: 'link', onclick: () => go('settings'), text: _t`Pastas permitidas: ${S.settings && S.settings.allowedRoots.length ? S.settings.allowedRoots.length : 'nenhuma'}` })),
+      h('div', { class: 'src-cards' }, uploadCard, folderCard),
       h('h3', null, _t('Arquivos do caso'), helpBtn('art.table')), tbl,
       rows.length ? h('p', null, h('button', { type: 'button', class: 'primary', onclick: () => go('overview'), text: _t('Próximo: Visão geral →') })) : null,
       h('div', { id: 'pfBox' }),
@@ -583,7 +722,7 @@ for (const el of document.querySelectorAll('[data-i18n-attr]')) for (const a of 
   function statusCell(a) {
     if (['hprof', 'phd'].includes(a.type)) return h('span', { class: 'muted', text: _t('não se aplica') });
     if (a.status === 'error') return h('span', { class: 'lk-não-atribuível' }, h('b', { text: _t('erro: ') }), a.error ? a.error.message : '');
-    return h('span', { text: { ready: 'pronta', pending: _t('processando…'), added: 'anexado' }[a.status] || a.status });
+    return h('span', { text: { ready: _t('pronta'), pending: _t('processando…'), added: _t('anexado') }[a.status] || a.status });
   }
   function deepCell(a) {
     if (!['hprof', 'phd'].includes(a.type)) return h('span', { class: 'muted', text: _t('não precisa') });
@@ -1326,15 +1465,24 @@ for (const el of document.querySelectorAll('[data-i18n-attr]')) for (const a of 
   async function vSettings() {
     const st = S.settings || await api('GET', '/api/settings');
     S.health = (await api('GET', `/api/state?instance=${encodeURIComponent(S.iid)}`)).health;
-    const rootIn = h('input', { type: 'text', size: 50, placeholder: _t('C:\\dumps ou /var/dumps'), 'aria-label': _t('Nova pasta permitida') });
+    const rootIn = h('input', { type: 'text', size: 50, placeholder: hostExample('C:\\dumps', '/var/dumps'), 'aria-label': _t('Nova pasta permitida'),
+      oninput: () => { for (const b of document.querySelectorAll('#main > .errbox.alert-msg')) b.remove(); },
+      onkeydown: (e) => { if (e.key === 'Enter' && rootIn.value.trim()) save({ allowedRoots: [...st.allowedRoots, rootIn.value.trim()] }); } });
     const jdmpviewIn = h('input', { type: 'text', size: 50, value: st.jdmpviewPath || '', placeholder: _t('Caminho absoluto do jdmpview'), 'aria-label': _t('Caminho do jdmpview local') });
     const save = async (patch) => { try { S.settings = await api('PUT', '/api/settings', patch); say(_t('Configurações salvas.')); render(); } catch (e) { alertBox(e.message); } };
     const hl = S.health;
     const out = [h('h2', null, _t('Configurações'), helpBtn('step.settings')),
       h('p', { class: 'lead', text: _t('Só você altera estas opções, por esta página; o agente não consegue mudar pastas permitidas, Xmx nem o motor.') }),
+      h('h3', null, _t('Onde o canvas está rodando'), helpBtn('set.runtime')),
+      runtimeBox(),
       h('h3', null, _t('Pastas permitidas'), helpBtn('set.roots')),
-      st.allowedRoots.length ? h('ul', null, st.allowedRoots.map((r) => h('li', null, h('span', { class: 'mono', text: r }), ' ', h('button', { type: 'button', onclick: () => save({ allowedRoots: st.allowedRoots.filter((x) => x !== r) }), text: _t('Remover') })))) : h('p', { class: 'muted', text: _t('Nenhuma: anexar por caminho está desligado (envio de arquivo continua funcionando).') }),
-      h('div', { class: 'toolbar' }, rootIn, h('button', { type: 'button', onclick: () => rootIn.value.trim() && save({ allowedRoots: [...st.allowedRoots, rootIn.value.trim()] }), text: _t('Adicionar pasta') })),
+      h('p', { class: 'muted small', text: _t('O canvas só lê arquivos por caminho dentro destas pastas (em Artefatos → Usar de uma pasta do seu computador). Enviar arquivos funciona sem elas.') }),
+      (st.roots || []).length ? h('ul', { class: 'root-list' }, st.roots.map((r) => h('li', null,
+        h('span', { class: 'mono', text: r.display }),
+        r.display !== r.path ? h('span', { class: 'muted small', text: _t`(no contêiner: ${r.path})` }) : null,
+        r.exists ? null : h('span', { class: 'badge lk-possível', title: _t('A pasta não existe onde o canvas roda: foi apagada, renomeada, ou não foi compartilhada com o contêiner.'), text: _t('não encontrada') }),
+        h('button', { type: 'button', onclick: () => save({ allowedRoots: st.allowedRoots.filter((x) => x !== r.path) }), text: _t('Remover') })))) : h('p', { class: 'muted', text: _t('Nenhuma pasta permitida ainda.') }),
+      h('div', { class: 'toolbar' }, field(_t('Adicionar uma pasta do seu computador'), 'set.roots', rootIn), h('button', { type: 'button', onclick: () => rootIn.value.trim() && save({ allowedRoots: [...st.allowedRoots, rootIn.value.trim()] }), text: _t('Adicionar pasta') })),
       h('h3', null, _t('Idioma'), helpBtn('set.locale')),
       h('div', { class: 'toolbar' }, field(_t('Idioma da interface e das respostas ao agente'), 'set.locale',
         select([['', _t`Automático (VS Code: ${LOCALE_NAMES[pickLocale([...(navigator.languages || []), navigator.language])]})`], ...LOCALES.map((l) => [l, LOCALE_NAMES[l]])], st.locale || '',
@@ -1402,7 +1550,7 @@ for (const el of document.querySelectorAll('[data-i18n-attr]')) for (const a of 
     new ResizeObserver(updateNavArrows).observe(navItems);
     $('#caseSelect').onchange = (e) => setCase(e.target.value);
     $('#newCase').onclick = newCase;
-    try { await loadState(); } catch (e) { $('#main').replaceChildren(h('div', { class: 'errbox', text: _t`Falha ao iniciar: ${e.message}` })); return; }
+    try { await loadState(); runtimeChip(); } catch (e) { $('#main').replaceChildren(h('div', { class: 'errbox', text: _t`Falha ao iniciar: ${e.message}` })); return; }
     if (S.caseId && S.view === 'artifacts' && S.cases.find((c) => c.id === S.caseId && c.artifacts > 0)) S.view = 'overview';
     await render();
     await assistant.refresh();

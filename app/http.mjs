@@ -15,7 +15,9 @@ const I18N_STATIC = { '/i18n/core.mjs': JS_CT, '/i18n/en.json': JSON_CT };
 const CSP = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors *";
 const STATUS = { invalid_input: 400, invalid_finding: 400, path_rejected: 400, unsupported: 415, too_large: 413, not_found: 404, forbidden: 403, busy: 409, source_missing: 409, source_changed: 409, storage_corrupt: 500, storage_version: 500 };
 
-export async function startServer(app, { log = () => {}, host = '127.0.0.1', port = 0 } = {}) {
+// host: where the server listens. publicHost: the address the browser uses (Host/Origin checks). They differ only in
+// a container: it listens on 0.0.0.0 inside, and Docker publishes the port on the host's 127.0.0.1 only.
+export async function startServer(app, { log = () => {}, host = '127.0.0.1', publicHost = null, port = 0 } = {}) {
   const auth = createAuth();
   const clients = new Set();
 
@@ -74,7 +76,7 @@ export async function startServer(app, { log = () => {}, host = '127.0.0.1', por
     }
     if (seg[0] === 'state' && req.method === 'GET') {
       const inst = q.instance ? await app.getInstance(q.instance) : null;
-      return send(res, 200, { instance: inst, settings: await app.getSettings(), cases: await app.listCases(), health: await app.health(), profiles: app.profiles() });
+      return send(res, 200, { instance: inst, settings: await app.getSettingsView(), cases: await app.listCases(), health: await app.health(), profiles: app.profiles() });
     }
     if (seg[0] === 'instance' && req.method === 'POST') {
       const b = await readJson(req);
@@ -82,9 +84,11 @@ export async function startServer(app, { log = () => {}, host = '127.0.0.1', por
       return send(res, 200, await app.setInstance(b.instanceId, { caseId: b.caseId ?? undefined, focus: b.focus === undefined ? undefined : b.focus }));
     }
     if (seg[0] === 'settings') {
-      if (req.method === 'GET') return send(res, 200, await app.getSettings());
-      if (req.method === 'PUT') return send(res, 200, await app.updateSettings(await readJson(req)));
+      if (req.method === 'GET') return send(res, 200, await app.getSettingsView());
+      if (req.method === 'PUT') return send(res, 200, await app.updateSettingsView(await readJson(req)));
     }
+    // File browser for Artifacts: lists one folder inside an allowed folder (no dir = the allowed folders).
+    if (seg[0] === 'browse' && req.method === 'GET') return send(res, 200, await app.browse(q.dir, q.caseId));
     if (seg[0] === 'jobs' && seg[2] === 'cancel' && req.method === 'POST') return send(res, 200, await app.cancelJob(seg[1]));
     if (seg[0] === 'cases' && seg.length === 1) {
       if (req.method === 'GET') return send(res, 200, await app.listCases());
@@ -146,7 +150,7 @@ export async function startServer(app, { log = () => {}, host = '127.0.0.1', por
   server.headersTimeout = 30000;
   await new Promise((resolve, reject) => { server.once('error', reject); server.listen(port, host, resolve); });
   const addr = server.address();
-  auth.setAddress(host, addr.port);
+  auth.setAddress(publicHost || host, addr.port);
   return {
     port: addr.port, origin: auth.origin,
     urlFor: (instanceId) => `${auth.origin}/?instance=${encodeURIComponent(instanceId)}`,

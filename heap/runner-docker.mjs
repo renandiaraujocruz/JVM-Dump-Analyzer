@@ -6,6 +6,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { tr } from '../i18n/server.mjs';
+import { runtime, engineHostPath } from '../app/runtime.mjs';
 
 const CONTEXT = path.join(path.dirname(fileURLToPath(import.meta.url)), 'docker');
 const CONTEXT_FILES = ['Dockerfile', 'run-mat.sh', 'run-phd.sh', 'jda.xml', 'phd.cmds'];
@@ -42,7 +43,11 @@ export function imageTag() {
 
 export async function dockerInfo() {
   const r = await run('docker', ['info', '--format', '{{.MemTotal}} {{.NCPU}} {{.OSType}}'], { timeoutMs: 20000 });
-  if (r.code !== 0) return { available: false, reason: r.code === 127 ? tr('docker não encontrado no PATH') : tr('Docker não respondeu (o Docker Desktop está aberto?)') };
+  if (r.code !== 0) {
+    if (runtime().container) return { available: false, reason: tr('O canvas está rodando num contêiner sem acesso ao Docker do seu computador, e a análise aprofundada inicia o Eclipse MAT em outro contêiner. Reinicie o canvas com ./jda-docker.ps1 (ou ./jda-docker.sh), que dá esse acesso, ou use o modo nativo (./jda.ps1 ou o Copilot).') };
+    return { available: false, reason: r.code === 127 ? tr('docker não encontrado no PATH') : tr('Docker não respondeu (o Docker Desktop está aberto?)') };
+  }
+  if (runtime().container && !process.env.JDA_DATA_HOST) return { available: false, reason: tr('O canvas está num contêiner com acesso ao Docker, mas sem JDA_DATA_HOST (o caminho da pasta de dados no seu computador), então o MAT não teria onde gravar os resultados. Reinicie o canvas com ./jda-docker.ps1 (ou ./jda-docker.sh).') };
   const [mem, cpus, os] = r.out.trim().split(/\s+/);
   return { available: true, memTotal: Number(mem) || null, cpus: Number(cpus) || null, osType: os };
 }
@@ -62,14 +67,23 @@ export function containerName(jobId) { return `jda-${jobId}`.replace(/[^a-zA-Z0-
 
 export async function removeContainer(name) { await run('docker', ['rm', '-f', name], { timeoutMs: 30000 }); }
 
+/** --mount value for a server path, translated to the host when the canvas itself runs in a container. */
+function bind(p, target, readonly) {
+  const src = engineHostPath(p);
+  if (!src) throw Object.assign(new Error(tr`a pasta de ${p} não foi compartilhada do seu computador com o contêiner do canvas, então o MAT não consegue montá-la`), { code: 'engine_unavailable' });
+  const q = (s) => (/[",]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s);
+  return ['type=bind', q(`source=${src}`), `target=${target}`, ...(readonly ? ['readonly'] : [])].join(',');
+}
+
 /** kind: 'hprof' | 'phd'. inputPath: real path of the original (read-only mount). */
 export async function runEngine({ jobId, kind, inputPath, outDir, xmx, memLimitBytes, onLine, signal }) {
   if (!/^\d+[mg]$/.test(xmx)) throw Object.assign(new Error(tr('xmx inválido')), { code: 'invalid_input' });
   const tag = await ensureImage({ onLine, signal });
   const name = containerName(jobId);
   const args = ['run', '--rm', '--name', name, '--label', 'jda=1', '--label', `jda.job=${jobId}`, '--network', 'none',
-    '--memory', String(memLimitBytes), '-v', `${inputPath}:/in/input:ro`, '-v', `${outDir}:/out`];
-  if (process.platform !== 'win32' && typeof process.getuid === 'function') args.push('--user', `${process.getuid()}:${process.getgid()}`);
+    '--memory', String(memLimitBytes), '--mount', bind(inputPath, '/in/input', true), '--mount', bind(outDir, '/out', false)];
+  if (runtime().container) { if (process.env.JDA_ENGINE_USER) args.push('--user', process.env.JDA_ENGINE_USER); }
+  else if (process.platform !== 'win32' && typeof process.getuid === 'function') args.push('--user', `${process.getuid()}:${process.getgid()}`);
   args.push(tag, 'sh', kind === 'phd' ? '/opt/jda/run-phd.sh' : '/opt/jda/run-mat.sh', '/in/input');
   if (kind !== 'phd') args.push(xmx);
   const onAbort = () => { removeContainer(name); };

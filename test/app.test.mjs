@@ -154,3 +154,17 @@ test('UI matrix returns threads beyond the old 400-row cut for client filtering'
     assert.equal(mx.truncated, false);
   } finally { done(); }
 });
+
+test('allowed folders: a previously allowed folder that disappeared does not block adding or removing others', async () => {
+  const a = tmpDir(); const b = tmpDir();
+  const { app, done } = await makeApp({ roots: [a] });
+  try {
+    fs.rmSync(a, { recursive: true, force: true }); // e.g. deleted, renamed, or absent where the server runs
+    const st = await app.updateSettings({ allowedRoots: [a, b] });
+    assert.deepEqual(st.allowedRoots.length, 2);
+    const after = await app.updateSettings({ allowedRoots: [fs.realpathSync.native(b)] });
+    assert.equal(after.allowedRoots.length, 1);
+    await assert.rejects(app.updateSettings({ allowedRoots: [path.join(b, 'nao-existe')] }), (e) => e.code === 'path_rejected');
+  } finally { done(); }
+});
+

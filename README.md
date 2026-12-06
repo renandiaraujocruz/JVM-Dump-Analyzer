@@ -85,7 +85,7 @@ If `COPILOT_HOME` is set, use `$COPILOT_HOME/extensions/jvm-dump-analyzer`. Ther
 
 ## Workflow in the interface
 
-1. **Artifacts**: drag the files in or enter a path inside an allowed folder. Text formats are triaged right away; heap dumps have a **Deep analysis** button.
+1. **Artifacts**: two ways to add files. **Upload files** (drag or choose; the canvas keeps a copy) works anywhere with no setup. **Use from a folder on your computer** browses the allowed folders, shows the type detected for each file and attaches the checked ones without copying them — best for large heap dumps. Text formats are triaged right away; heap dumps have a **Deep analysis** button.
 2. **Overview**: what we know, what we don't know, what these artifacts don't tell, and the next step. It also shows samples, coverage and the platform profile (JBoss EAP, WebSphere, Spring Boot or generic).
 3. **Threads**: filters, sorting, search inside stacks and grouping by stack. The thread detail shows the frames, locks, links and the same thread in the other samples.
 4. **Locks**: graph and table. Separates the deadlock declared by the JVM from the inferred cycle.
@@ -96,7 +96,7 @@ Extra views:
 - **Thread × sample matrix**
 - **Flame graph** (top-down and bottom-up)
 - **Heap vs. native**: key figures per source (heap dump, histogram, thread dump, GC log, NMT, javacore), heap in use × committed × limit, NMT breakdown, cross-checks, change between NMT collections, GC pauses and what the case's artifacts don't measure, with the commands to collect them. NMT collections are ordered by the file's modification date. GC log: JDK 9+ unified logging (`-Xlog:gc`, including G1 with several causes in parentheses); NMT: `summary` and `summary.diff`.
-- **Settings** (allowed folders, MAT Xmx, upload limit, language, environment health, cases and log)
+- **Settings** (where the canvas runs, allowed folders, MAT Xmx, upload limit, language, environment health, cases and log)
 
 Every field has an ⓘ. Hovering shows a summary; clicking shows the detail (what it is, how to read it, expected value, pitfall, source, and what the data does **not** prove). The texts live in `ui/help.en.json` and `ui/help.pt-BR.json`.
 
@@ -200,6 +200,31 @@ Without Copilot, with Node.js 22+:
 ```
 
 Open the printed URL. `JDA_PORT` fixes the port. The data is the same as the canvas's.
+
+### In a container (no Node.js needed)
+
+On a machine that only has Docker, run the canvas in a container and share the folders where your dumps are:
+
+```powershell
+./jda-docker.ps1 C:\dumps D:\incidents      # Windows
+```
+```sh
+./jda-docker.sh ~/dumps /var/incidents       # Linux / macOS
+```
+
+With no folder, the repository's `examples` folder is shared. The folders are shared read-only, the cases live in the same data folder as the native mode, and the port is 47123 (`-Port` / `JDA_PORT` to change it). Deep analysis of heap dumps works too: the script gives the canvas access to the Docker of your computer (its socket), and the canvas starts Eclipse MAT in another container, just like the native mode. The first run builds a small canvas image (Node.js plus the Docker client, from `container/Dockerfile`); without internet it falls back to `node:22-alpine`, without deep analysis.
+
+## Your files: native or container
+
+The canvas can run on your computer (Copilot or `./jda.ps1`) or in a container (`./jda-docker.ps1`, or when the agent starts it that way). The interface is the same and always uses **the paths of your computer**:
+
+- The chip at the top and **Settings → Where the canvas runs** say which mode is active. In a container they list the folders of your computer it can see, each with an **Allow this folder** button.
+- **Allowed folders** are stored as paths of your computer, so the same settings work in both modes. A folder that is not available where the canvas runs is marked *not found* and does not block the others.
+- When a path is wrong, the message says why: a missing file shows what the nearest folder contains; a folder that was not shared with the container says which folders are shared.
+
+Whoever starts the canvas in a container declares the shared folders in `JDA_PATH_MAP` (`<path on your computer>=<path in the container>`, separated by `;`); `jda-docker.ps1` / `jda-docker.sh` do that for you. An agent that starts the canvas in a container should use these scripts, or pass the same variables (`JDA_PATH_MAP`, `JDA_RUNTIME=container`, `JDA_BIND_HOST=0.0.0.0`, `JDA_PUBLIC_HOST=127.0.0.1`, `JDA_PORT`; for deep analysis also the Docker socket and `JDA_DATA_HOST`, the path of the data folder on your computer).
+
+The native and the container canvas can run at the same time on the same data folder: each one only takes the heap analyses it can run, and the paths attached from a folder are stored as paths of your computer, so a case works in both modes.
 
 ## Limitations
 

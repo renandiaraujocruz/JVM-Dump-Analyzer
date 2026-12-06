@@ -12,7 +12,7 @@ const STALE_MS = 45000;
 const BEAT_MS = 10000;
 export const JOB_STATES = ['queued', 'running', 'cancel_requested', 'done', 'failed', 'cancelled'];
 
-export function createQueue({ dataDir, execute, onChange = () => {}, log = () => {}, tickMs = 2000 }) {
+export function createQueue({ dataDir, execute, canRun = async () => true, onChange = () => {}, log = () => {}, tickMs = 2000 }) {
   const dir = path.join(dataDir, 'queue');
   const jobsDir = path.join(dir, 'jobs');
   const lockDir = path.join(dir, 'lock');
@@ -85,6 +85,10 @@ export function createQueue({ dataDir, execute, onChange = () => {}, log = () =>
   async function tick() {
     if (current) return;
     let claimed = null;
+    // decided before taking the lock (canRun may ask Docker, which can be slow)
+    const runnable = new Set();
+    for (const j of await list()) if (j.state === 'queued' && await canRun(j).catch(() => false)) runnable.add(j.id);
+    if (!runnable.size && !(await list()).some((j) => j.state === 'running' || j.state === 'cancel_requested')) return;
     try {
       claimed = await withLock(lockDir, async () => {
         const jobs = await list();
@@ -102,7 +106,7 @@ export function createQueue({ dataDir, execute, onChange = () => {}, log = () =>
           }
         }
         if (busy) return null;
-        const next = jobs.find((j) => j.state === 'queued');
+        const next = jobs.find((j) => j.state === 'queued' && runnable.has(j.id));
         if (!next) return null;
         Object.assign(next, { state: 'running', owner, startedAt: new Date().toISOString(), heartbeat: new Date().toISOString(), progress: { phase: 'iniciando' } });
         await write(next); onChange(next);
