@@ -30,7 +30,7 @@ export function buildNativeView(m, { name = (x) => x, forAgent = false } = {}) {
     heap: heap && heap.summary ? { label: name(heap.label), usedBytes: heap.summary.usedBytes, objects: heap.summary.objects, classes: heap.summary.classes, retainedAvailable: !!heap.summary.retainedAvailable } : null,
     histogram: hist ? { label: name(hist.label), bytes: hist.total.bytes, instances: hist.total.instances, classes: hist.rows.length } : null,
     threads: snap ? { label: name(snap.label), count: snap.threads.length, byState } : null,
-    gc: m.gc ? { label: name(m.gc.label), summary: gs, ...(forAgent ? {} : { pauses: m.gc.pauses.slice(-2000) }) } : null,
+    gc: m.gc ? { label: name(m.gc.label), summary: gs, ...(forAgent ? {} : { series: gcSeries(m.gc.pauses) }) } : null,
     nmt: nmt ? { label: name(nmt.label), total: nmt.total, isDiff: !!nmt.isDiff, facts: nf, rows: nmt.rows.map((r) => ({ category: r.category, reservedBytes: r.reservedBytes, committedBytes: r.committedBytes })) } : null,
     nmtCompare: m.nmtCompare ? { ...m.nmtCompare, from: { ...m.nmtCompare.from, label: name(m.nmtCompare.from.label) }, to: { ...m.nmtCompare.to, label: name(m.nmtCompare.to.label) } } : null,
     javacore: j9 ? {
@@ -86,4 +86,41 @@ export function buildNativeView(m, { name = (x) => x, forAgent = false } = {}) {
   if (!heap && !hist && !j9 && !(gs && gs.count)) missing.push(tr('Nenhuma fonte informa o heap em uso.'));
   v.missing = missing;
   return v;
+}
+
+/**
+ * GC pauses for the chart, covering the whole log. Logs with thousands of pauses are grouped into at most
+ * `maxBuckets` equal time intervals; each interval keeps the highest occupancy before a GC, the lowest after one
+ * (the floor), the heap size and how many pauses / Full GCs it had, so peaks and the floor are never averaged away.
+ */
+export function gcSeries(pauses, maxBuckets = 300) {
+  const ps = pauses.filter((p) => p.beforeBytes != null && p.afterBytes != null);
+  if (!ps.length) return { count: 0, buckets: [], grouped: false };
+  const timed = ps.every((p) => p.uptimeS != null);
+  const xs = ps.map((p, i) => (timed ? p.uptimeS : i));
+  const x0 = Math.min(...xs);
+  const x1 = Math.max(...xs);
+  const grouped = ps.length > maxBuckets;
+  const n = grouped ? maxBuckets : ps.length;
+  const width = grouped ? (x1 - x0) / n || 1 : 0;
+  const buckets = [];
+  const at = new Map();
+  ps.forEach((p, i) => {
+    const k = grouped ? Math.min(n - 1, Math.floor((xs[i] - x0) / width)) : i;
+    let b = at.get(k);
+    if (!b) {
+      b = { t0: grouped ? x0 + k * width : xs[i], t1: grouped ? x0 + (k + 1) * width : xs[i], count: 0, full: 0, beforeMax: 0, afterMin: Infinity, afterMax: 0, heapBytes: 0, pauseMsMax: 0, pauseMsSum: 0 };
+      at.set(k, b); buckets.push(b);
+    }
+    b.count++;
+    if (/Full/i.test(p.kind || '')) b.full++;
+    b.beforeMax = Math.max(b.beforeMax, p.beforeBytes);
+    b.afterMin = Math.min(b.afterMin, p.afterBytes);
+    b.afterMax = Math.max(b.afterMax, p.afterBytes);
+    b.heapBytes = Math.max(b.heapBytes, p.heapBytes || 0);
+    b.pauseMsMax = Math.max(b.pauseMsMax, p.pauseMs || 0);
+    b.pauseMsSum += p.pauseMs || 0;
+  });
+  for (const b of buckets) b.pauseMsSum = Math.round(b.pauseMsSum * 1000) / 1000;
+  return { count: ps.length, timed, from: x0, to: x1, grouped, bucketS: grouped && timed ? width : null, buckets };
 }

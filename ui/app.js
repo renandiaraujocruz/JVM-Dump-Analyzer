@@ -1359,7 +1359,7 @@ for (const el of document.querySelectorAll('[data-i18n-attr]')) for (const a of 
         h('dt', null, _t('Tempo total em pausa'), helpBtn('gc.total')), h('dd', { text: fmtMs(g.totalPauseMs) }),
         h('dt', null, _t('Maior pausa'), helpBtn('gc.max')), h('dd', { text: fmtMs(g.maxPauseMs) }),
         h('dt', null, _t('Sobrecarga de GC'), helpBtn('gc.overhead')), h('dd', { text: g.gcOverheadPct == null ? '—' : _t`${g.gcOverheadPct}% de ${g.spanS} s` }),
-        h('dt', null, _t('Piso após Full GC subindo'), helpBtn('gc.floor')), h('dd', { text: g.risingFloorAfterFull ? _t('sim') : _t('não') })), gcChart(n.gc.pauses));
+        h('dt', null, _t('Piso após Full GC subindo'), helpBtn('gc.floor')), h('dd', { text: g.risingFloorAfterFull ? _t('sim') : _t('não') })), gcChart(n.gc.series));
     }
     if (n.nmt) {
       const max = Math.max(1, ...n.nmt.rows.map((r) => r.committedBytes));
@@ -1444,22 +1444,73 @@ for (const el of document.querySelectorAll('[data-i18n-attr]')) for (const a of 
       h('div', { class: 'legend' }, segs.map((x, i) => h('span', null, h('i', { style: `background:${NMT_COLORS[i % NMT_COLORS.length]};height:10px` }), `${x.name} ${fmtB(x.bytes)} (${((x.bytes / total) * 100).toFixed(1)}%)`))),
       h('figcaption', { class: 'muted small', text: _t`Total comprometido rastreado: ${fmtB(nmt.total ? nmt.total.committedBytes : total)}. Java Heap é o heap; o resto é memória nativa da JVM.` }));
   }
-  function gcChart(pauses) {
-    if (!pauses.length) return null;
-    const W = 900; const H = 200; const pad = 40;
-    const xs = pauses.map((p, i) => (p.uptimeS != null ? p.uptimeS : i));
-    const x0 = Math.min(...xs); const x1 = Math.max(...xs) || 1;
-    const yMax = Math.max(...pauses.map((p) => p.heapBytes || p.beforeBytes)) || 1;
-    const X = (v) => pad + ((v - x0) / (x1 - x0 || 1)) * (W - pad - 10);
-    const Y = (v) => H - 20 - (v / yMax) * (H - 40);
-    const line = (key) => pauses.map((p, i) => `${i ? 'L' : 'M'}${X(xs[i]).toFixed(1)},${Y(p[key]).toFixed(1)}`).join(' ');
-    return h('figure', { class: 'fig xp-src', 'data-xp-title': _t('Heap antes e depois de cada GC') }, h('div', { class: 'legend' }, h('span', null, h('i', { style: 'background:var(--warn)' }), _t('heap antes do GC')), h('span', null, h('i', { style: 'background:var(--accent)' }), _t('heap depois do GC (piso)')), helpBtn('gc.chart')),
+  // A "nice" step (1, 2 or 5 × 10^k) so that `max / step` gives about `n` intervals.
+  const niceStep = (max, n) => { const raw = max / n; const p = 10 ** Math.floor(Math.log10(raw || 1)); return [1, 2, 5, 10].map((m) => m * p).find((v) => v >= raw) || raw; };
+  const fmtSec = (v) => (v >= 120 ? `${(v / 60).toLocaleString(LOCALE, { maximumFractionDigits: 1 })} min` : `${v.toLocaleString(LOCALE, { maximumFractionDigits: v < 10 ? 2 : 1 })} s`);
+  function gcChart(series) {
+    const B = (series && series.buckets) || [];
+    if (!B.length) return null;
+    const W = 900; const H = 300; const L = 70; const R = 14; const T = 12; const BOT = 34;
+    const MiB = 1024 * 1024;
+    const mid = (b) => (b.t0 + b.t1) / 2;
+    const x0 = series.grouped ? B[0].t0 : mid(B[0]);
+    const x1 = series.grouped ? B[B.length - 1].t1 : mid(B[B.length - 1]);
+    const top = Math.max(...B.map((b) => Math.max(b.heapBytes, b.beforeMax))) || 1;
+    const yStep = niceStep(top / MiB, 5) * MiB;
+    const yMax = Math.ceil((top * 1.02) / yStep) * yStep;
+    const X = (v) => L + ((v - x0) / (x1 - x0 || 1)) * (W - L - R);
+    const Y = (v) => T + (1 - v / yMax) * (H - T - BOT);
+    const pts = (f) => B.map((b) => [X(mid(b)), Y(f(b))]);
+    const path = (p) => p.map(([x, y], i) => `${i ? 'L' : 'M'}${x.toFixed(1)},${y.toFixed(1)}`).join(' ');
+    const before = pts((b) => b.beforeMax);
+    const floor = pts((b) => b.afterMin);
+    // heap size changes in steps: draw it as a staircase
+    const heapPath = B.filter((b) => b.heapBytes).map((b, i) => `${i ? 'L' : 'M'}${X(series.grouped ? b.t0 : mid(b)).toFixed(1)},${Y(b.heapBytes).toFixed(1)} H${X(series.grouped ? b.t1 : mid(b)).toFixed(1)}`).join(' ');
+    const yTicks = []; for (let v = 0; v <= yMax + 1; v += yStep) yTicks.push(v);
+    const xStep = series.timed ? niceStep(x1 - x0 || 1, 6) : Math.max(1, Math.round(niceStep(x1 - x0 || 1, 6)));
+    const xTicks = []; for (let v = Math.ceil(x0 / xStep) * xStep; v <= x1 + 1e-9; v += xStep) xTicks.push(v);
+    const xLabel = (v) => (series.timed ? fmtSec(v) : `#${Math.round(v) + 1}`);
+    const tip = (b) => [
+      series.grouped ? (series.timed ? _t`${fmtSec(b.t0)} a ${fmtSec(b.t1)}` : '') : (series.timed ? fmtSec(b.t0) : ''),
+      b.count > 1 ? _t`${b.count} pausas` : null,
+      _t`antes do GC (máximo): ${fmtB(b.beforeMax)}`,
+      _t`depois do GC (mínimo): ${fmtB(b.afterMin)}`,
+      b.heapBytes ? _t`tamanho do heap: ${fmtB(b.heapBytes)}` : null,
+      b.full ? _t`Full GC: ${b.full}` : null,
+      _t`maior pausa: ${fmtMs(b.pauseMsMax)}`,
+    ].filter(Boolean).join('\n');
+    const span = series.timed ? fmtSec(series.to - series.from) : null;
+    const caption = series.grouped
+      ? (series.timed ? _t`${series.count.toLocaleString(LOCALE)} pausas em ${span}, agrupadas em ${B.length} intervalos de ${fmtMs(series.bucketS * 1000)}. Cada intervalo mostra o maior heap antes de um GC e o menor depois (piso); passe o mouse para ver os números.` : _t`${series.count.toLocaleString(LOCALE)} pausas agrupadas em ${B.length} intervalos. Cada intervalo mostra o maior heap antes de um GC e o menor depois (piso).`)
+      : (span ? _t`${series.count} pausas em ${span}; passe o mouse para ver os números.` : _t`${series.count} pausas; passe o mouse para ver os números.`);
+    const bw = (b) => Math.max(2, series.grouped ? X(b.t1) - X(b.t0) : (W - L - R) / B.length);
+    return h('figure', { class: 'fig xp-src gc-chart', 'data-xp-title': _t('Heap antes e depois de cada GC') },
+      h('div', { class: 'legend' },
+        h('span', null, h('i', { style: 'background:var(--warn)' }), _t('heap antes do GC (pico)')),
+        h('span', null, h('i', { style: 'background:var(--accent)' }), _t('heap depois do GC (piso)')),
+        h('span', null, h('i', { class: 'swatch', style: 'background:var(--warn);opacity:.22' }), _t('faixa entre os dois')),
+        h('span', null, h('i', { style: 'background:none;border-top:2px dashed var(--muted);height:0' }), _t('tamanho do heap')),
+        B.some((b) => b.full) ? h('span', null, h('i', { class: 'swatch', style: 'background:var(--bad);border-radius:50%;width:8px;height:8px' }), _t('Full GC')) : null,
+        helpBtn('gc.chart')),
       s('svg', { viewBox: `0 0 ${W} ${H}`, width: '100%', role: 'img', 'aria-label': _t('Heap antes e depois de cada GC ao longo do tempo') },
-        s('line', { x1: pad, y1: H - 20, x2: W - 10, y2: H - 20, style: 'stroke:var(--line)' }),
-        s('text', { x: 2, y: 14, text: fmtB(yMax) }), s('text', { x: 2, y: H - 22, text: '0' }),
-        s('path', { d: line('beforeBytes'), style: 'fill:none;stroke:var(--warn);stroke-width:1.5' }),
-        s('path', { d: line('afterBytes'), style: 'fill:none;stroke:var(--accent);stroke-width:2' }),
-        ...pauses.filter((p) => /Full/.test(p.kind)).map((p) => s('circle', { cx: X(p.uptimeS ?? 0), cy: Y(p.afterBytes), r: 3.5, style: 'fill:var(--bad)' }, s('title', { text: _t`Full GC: ${fmtB(p.afterBytes)} após, pausa ${fmtMs(p.pauseMs)}` })))));
+        ...yTicks.map((v) => s('g', null,
+          s('line', { x1: L, y1: Y(v), x2: W - R, y2: Y(v), style: `stroke:var(--line);${v ? 'stroke-dasharray:3 4' : ''}` }),
+          s('text', { x: L - 8, y: Y(v) + 4, 'text-anchor': 'end', class: 'axis', text: v ? fmtB(v) : '0' }))),
+        ...xTicks.map((v) => s('g', null,
+          s('line', { x1: X(v), y1: H - BOT, x2: X(v), y2: H - BOT + 5, style: 'stroke:var(--line)' }),
+          s('text', { x: X(v), y: H - BOT + 18, 'text-anchor': 'middle', class: 'axis', text: xLabel(v) }))),
+        s('path', { d: `${path(before)} ${path([...floor].reverse()).replace(/^M/, 'L')} Z`, style: 'fill:var(--warn);opacity:.18;stroke:none' }),
+        heapPath ? s('path', { d: heapPath, style: 'fill:none;stroke:var(--muted);stroke-width:1.5;stroke-dasharray:6 4' }) : null,
+        s('path', { d: path(before), style: 'fill:none;stroke:var(--warn);stroke-width:1.5;stroke-linejoin:round' }),
+        s('path', { d: path(floor), style: 'fill:none;stroke:var(--accent);stroke-width:2.2;stroke-linejoin:round' }),
+        (() => {
+          const last = B[B.length - 1];
+          const txt = last.heapBytes ? _t`piso no fim: ${fmtB(last.afterMin)} (${Math.round((last.afterMin / last.heapBytes) * 100)}% do heap)` : _t`piso no fim: ${fmtB(last.afterMin)}`;
+          return s('text', { x: W - R - 4, y: Y(last.afterMin) + 16, 'text-anchor': 'end', class: 'axis', style: 'fill:var(--accent)', text: txt });
+        })(),
+        ...B.filter((b) => b.full).map((b) => s('circle', { cx: X(mid(b)), cy: Y(b.afterMin), r: 4, style: 'fill:var(--bad);stroke:var(--bg);stroke-width:1' })),
+        ...B.map((b) => s('rect', { class: 'gc-hit', x: X(series.grouped ? b.t0 : mid(b)) - (series.grouped ? 0 : bw(b) / 2), y: T, width: bw(b), height: H - T - BOT }, s('title', { text: tip(b) })))),
+      h('figcaption', { class: 'muted small', text: caption }));
   }
 
   // ---------- Configurações ----------

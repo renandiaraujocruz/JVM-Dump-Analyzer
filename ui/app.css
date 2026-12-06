@@ -507,3 +507,7 @@ button.fb-dir { display: inline; text-align: left; overflow-wrap: break-word; }
 .fb-table tr.fb-off { cursor: default; }
 .fb-table tr.fb-off td:nth-child(2) { color: var(--muted); }
 
+/* GC chart: invisible hover targets per interval, axis labels */
+.gc-chart svg text.axis { fill: var(--muted); font-size: 11px; }
+.gc-chart rect.gc-hit { fill: transparent; }
+.gc-chart rect.gc-hit:hover { fill: var(--fg); opacity: .07; }
