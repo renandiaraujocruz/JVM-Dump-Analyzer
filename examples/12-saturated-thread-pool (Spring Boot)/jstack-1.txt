@@ -1,0 +1,301 @@
+2026-12-06 00:18:32
+Full thread dump OpenJDK 64-Bit Server VM (21.0.13.1+2-LTS mixed mode, sharing)
+                 JDK version: OpenJDK Runtime Environment Temurin-21.0.13.1+2 (21.0.13.1+2) (build 21.0.13.1+2-LTS)
+
+Threads class SMR info:
+_java_thread_list=0x000077be2c002080, length=21, elements={
+0x000077bebc02ac00, 0x000077bebc17f8a0, 0x000077bebc180e10, 0x000077bebc1825a0,
+0x000077bebc183be0, 0x000077bebc185180, 0x000077bebc186cc0, 0x000077bebc188380,
+0x000077bebc1c4160, 0x000077bebc1cf240, 0x000077bebc1fe000, 0x000077bebc1ff1b0,
+0x000077bebc2003a0, 0x000077bebc201530, 0x000077bebc202ab0, 0x000077bebc203c30,
+0x000077bebc205230, 0x000077bebc206ac0, 0x000077bebc2080d0, 0x000077bebc209300,
+0x000077be2c000f60
+}
+
+"main" #1 [1391] prio=5 os_prio=0 cpu=49.22ms elapsed=4.22s tid=0x000077bebc02ac00 nid=1391 waiting on condition  [0x000077bec0c75000]
+   java.lang.Thread.State: WAITING (parking)
+	at jdk.internal.misc.Unsafe.park(java.base@21.0.13.1/Native Method)
+	- parking to wait for  <0x00000000ffc8f350> (a java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject)
+	at java.util.concurrent.locks.LockSupport.park(java.base@21.0.13.1/LockSupport.java:371)
+	at java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionNode.block(java.base@21.0.13.1/AbstractQueuedSynchronizer.java:519)
+	at java.util.concurrent.ForkJoinPool.unmanagedBlock(java.base@21.0.13.1/ForkJoinPool.java:3780)
+	at java.util.concurrent.ForkJoinPool.managedBlock(java.base@21.0.13.1/ForkJoinPool.java:3725)
+	at java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject.await(java.base@21.0.13.1/AbstractQueuedSynchronizer.java:1746)
+	at java.util.concurrent.LinkedBlockingQueue.take(java.base@21.0.13.1/LinkedBlockingQueue.java:435)
+	at com.exemple.demo.ScenarioMain.awaitShutdown(ScenarioMain.java:163)
+	at com.exemple.demo.ScenarioMain.main(ScenarioMain.java:158)
+
+   Locked ownable synchronizers:
+	- None
+
+"Reference Handler" #9 [1399] daemon prio=10 os_prio=0 cpu=0.25ms elapsed=4.19s tid=0x000077bebc17f8a0 nid=1399 waiting on condition  [0x000077be9588c000]
+   java.lang.Thread.State: RUNNABLE
+	at java.lang.ref.Reference.waitForReferencePendingList(java.base@21.0.13.1/Native Method)
+	at java.lang.ref.Reference.processPendingReferences(java.base@21.0.13.1/Reference.java:246)
+	at java.lang.ref.Reference$ReferenceHandler.run(java.base@21.0.13.1/Reference.java:208)
+
+   Locked ownable synchronizers:
+	- None
+
+"Finalizer" #10 [1400] daemon prio=8 os_prio=0 cpu=0.20ms elapsed=4.19s tid=0x000077bebc180e10 nid=1400 in Object.wait()  [0x000077be9578c000]
+   java.lang.Thread.State: WAITING (on object monitor)
+	at java.lang.Object.wait0(java.base@21.0.13.1/Native Method)
+	- waiting on <0x00000000ffd025f0> (a java.lang.ref.NativeReferenceQueue$Lock)
+	at java.lang.Object.wait(java.base@21.0.13.1/Object.java:366)
+	at java.lang.Object.wait(java.base@21.0.13.1/Object.java:339)
+	at java.lang.ref.NativeReferenceQueue.await(java.base@21.0.13.1/NativeReferenceQueue.java:48)
+	at java.lang.ref.ReferenceQueue.remove0(java.base@21.0.13.1/ReferenceQueue.java:158)
+	at java.lang.ref.NativeReferenceQueue.remove(java.base@21.0.13.1/NativeReferenceQueue.java:89)
+	- locked <0x00000000ffd025f0> (a java.lang.ref.NativeReferenceQueue$Lock)
+	at java.lang.ref.Finalizer$FinalizerThread.run(java.base@21.0.13.1/Finalizer.java:173)
+
+   Locked ownable synchronizers:
+	- None
+
+"Signal Dispatcher" #11 [1401] daemon prio=9 os_prio=0 cpu=0.47ms elapsed=4.19s tid=0x000077bebc1825a0 nid=1401 waiting on condition  [0x0000000000000000]
+   java.lang.Thread.State: RUNNABLE
+
+   Locked ownable synchronizers:
+	- None
+
+"Service Thread" #12 [1402] daemon prio=9 os_prio=0 cpu=0.12ms elapsed=4.19s tid=0x000077bebc183be0 nid=1402 runnable  [0x0000000000000000]
+   java.lang.Thread.State: RUNNABLE
+
+   Locked ownable synchronizers:
+	- None
+
+"Monitor Deflation Thread" #13 [1403] daemon prio=9 os_prio=0 cpu=0.72ms elapsed=4.19s tid=0x000077bebc185180 nid=1403 runnable  [0x0000000000000000]
+   java.lang.Thread.State: RUNNABLE
+
+   Locked ownable synchronizers:
+	- None
+
+"C2 CompilerThread0" #14 [1404] daemon prio=9 os_prio=0 cpu=17.20ms elapsed=4.19s tid=0x000077bebc186cc0 nid=1404 waiting on condition  [0x0000000000000000]
+   java.lang.Thread.State: RUNNABLE
+   No compile task
+
+   Locked ownable synchronizers:
+	- None
+
+"C1 CompilerThread0" #16 [1405] daemon prio=9 os_prio=0 cpu=13.68ms elapsed=4.19s tid=0x000077bebc188380 nid=1405 waiting on condition  [0x0000000000000000]
+   java.lang.Thread.State: RUNNABLE
+   No compile task
+
+   Locked ownable synchronizers:
+	- None
+
+"Notification Thread" #17 [1406] daemon prio=9 os_prio=0 cpu=0.13ms elapsed=4.19s tid=0x000077bebc1c4160 nid=1406 runnable  [0x0000000000000000]
+   java.lang.Thread.State: RUNNABLE
+
+   Locked ownable synchronizers:
+	- None
+
+"Common-Cleaner" #18 [1407] daemon prio=8 os_prio=0 cpu=0.37ms elapsed=4.19s tid=0x000077bebc1cf240 nid=1407 waiting on condition  [0x000077be94fbc000]
+   java.lang.Thread.State: TIMED_WAITING (parking)
+	at jdk.internal.misc.Unsafe.park(java.base@21.0.13.1/Native Method)
+	- parking to wait for  <0x00000000ffd11ea0> (a java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject)
+	at java.util.concurrent.locks.LockSupport.parkNanos(java.base@21.0.13.1/LockSupport.java:269)
+	at java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject.await(java.base@21.0.13.1/AbstractQueuedSynchronizer.java:1886)
+	at java.lang.ref.ReferenceQueue.await(java.base@21.0.13.1/ReferenceQueue.java:71)
+	at java.lang.ref.ReferenceQueue.remove0(java.base@21.0.13.1/ReferenceQueue.java:143)
+	at java.lang.ref.ReferenceQueue.remove(java.base@21.0.13.1/ReferenceQueue.java:218)
+	at jdk.internal.ref.CleanerImpl.run(java.base@21.0.13.1/CleanerImpl.java:140)
+	at java.lang.Thread.runWith(java.base@21.0.13.1/Thread.java:1596)
+	at java.lang.Thread.run(java.base@21.0.13.1/Thread.java:1583)
+	at jdk.internal.misc.InnocuousThread.run(java.base@21.0.13.1/InnocuousThread.java:186)
+
+   Locked ownable synchronizers:
+	- None
+
+"http-nio-8080-exec-1" #19 [1408] daemon prio=5 os_prio=0 cpu=1.31ms elapsed=4.17s tid=0x000077bebc1fe000 nid=1408 waiting on condition  [0x000077be94ebc000]
+   java.lang.Thread.State: TIMED_WAITING (sleeping)
+	at java.lang.Thread.sleep0(java.base@21.0.13.1/Native Method)
+	at java.lang.Thread.sleep(java.base@21.0.13.1/Thread.java:509)
+	at com.exemple.order.OrderService.pause(OrderService.java:44)
+	at com.exemple.shipping.ShippingQuoteClient.readResponse(ShippingQuoteClient.java:12)
+	at com.exemple.shipping.ShippingQuoteClient.quote(ShippingQuoteClient.java:8)
+	at com.exemple.demo.ScenarioMain.lambda$main$15(ScenarioMain.java:106)
+	at com.exemple.demo.ScenarioMain$$Lambda/0x000077be48003000.run(Unknown Source)
+	at java.util.concurrent.ThreadPoolExecutor.runWorker(java.base@21.0.13.1/ThreadPoolExecutor.java:1144)
+	at java.util.concurrent.ThreadPoolExecutor$Worker.run(java.base@21.0.13.1/ThreadPoolExecutor.java:642)
+	at java.lang.Thread.runWith(java.base@21.0.13.1/Thread.java:1596)
+	at java.lang.Thread.run(java.base@21.0.13.1/Thread.java:1583)
+
+   Locked ownable synchronizers:
+	- <0x00000000ffd29750> (a java.util.concurrent.ThreadPoolExecutor$Worker)
+
+"http-nio-8080-exec-2" #20 [1409] daemon prio=5 os_prio=0 cpu=0.29ms elapsed=4.17s tid=0x000077bebc1ff1b0 nid=1409 waiting on condition  [0x000077be94dbc000]
+   java.lang.Thread.State: TIMED_WAITING (sleeping)
+	at java.lang.Thread.sleep0(java.base@21.0.13.1/Native Method)
+	at java.lang.Thread.sleep(java.base@21.0.13.1/Thread.java:509)
+	at com.exemple.order.OrderService.pause(OrderService.java:44)
+	at com.exemple.shipping.ShippingQuoteClient.readResponse(ShippingQuoteClient.java:12)
+	at com.exemple.shipping.ShippingQuoteClient.quote(ShippingQuoteClient.java:8)
+	at com.exemple.demo.ScenarioMain.lambda$main$15(ScenarioMain.java:106)
+	at com.exemple.demo.ScenarioMain$$Lambda/0x000077be48003000.run(Unknown Source)
+	at java.util.concurrent.ThreadPoolExecutor.runWorker(java.base@21.0.13.1/ThreadPoolExecutor.java:1144)
+	at java.util.concurrent.ThreadPoolExecutor$Worker.run(java.base@21.0.13.1/ThreadPoolExecutor.java:642)
+	at java.lang.Thread.runWith(java.base@21.0.13.1/Thread.java:1596)
+	at java.lang.Thread.run(java.base@21.0.13.1/Thread.java:1583)
+
+   Locked ownable synchronizers:
+	- <0x00000000ffc87028> (a java.util.concurrent.ThreadPoolExecutor$Worker)
+
+"http-nio-8080-exec-3" #21 [1410] daemon prio=5 os_prio=0 cpu=0.24ms elapsed=4.17s tid=0x000077bebc2003a0 nid=1410 waiting on condition  [0x000077be94cbc000]
+   java.lang.Thread.State: TIMED_WAITING (sleeping)
+	at java.lang.Thread.sleep0(java.base@21.0.13.1/Native Method)
+	at java.lang.Thread.sleep(java.base@21.0.13.1/Thread.java:509)
+	at com.exemple.order.OrderService.pause(OrderService.java:44)
+	at com.exemple.shipping.ShippingQuoteClient.readResponse(ShippingQuoteClient.java:12)
+	at com.exemple.shipping.ShippingQuoteClient.quote(ShippingQuoteClient.java:8)
+	at com.exemple.demo.ScenarioMain.lambda$main$15(ScenarioMain.java:106)
+	at com.exemple.demo.ScenarioMain$$Lambda/0x000077be48003000.run(Unknown Source)
+	at java.util.concurrent.ThreadPoolExecutor.runWorker(java.base@21.0.13.1/ThreadPoolExecutor.java:1144)
+	at java.util.concurrent.ThreadPoolExecutor$Worker.run(java.base@21.0.13.1/ThreadPoolExecutor.java:642)
+	at java.lang.Thread.runWith(java.base@21.0.13.1/Thread.java:1596)
+	at java.lang.Thread.run(java.base@21.0.13.1/Thread.java:1583)
+
+   Locked ownable synchronizers:
+	- <0x00000000ffc87358> (a java.util.concurrent.ThreadPoolExecutor$Worker)
+
+"http-nio-8080-exec-4" #22 [1411] daemon prio=5 os_prio=0 cpu=0.24ms elapsed=4.16s tid=0x000077bebc201530 nid=1411 waiting on condition  [0x000077be94bbc000]
+   java.lang.Thread.State: TIMED_WAITING (sleeping)
+	at java.lang.Thread.sleep0(java.base@21.0.13.1/Native Method)
+	at java.lang.Thread.sleep(java.base@21.0.13.1/Thread.java:509)
+	at com.exemple.order.OrderService.pause(OrderService.java:44)
+	at com.exemple.shipping.ShippingQuoteClient.readResponse(ShippingQuoteClient.java:12)
+	at com.exemple.shipping.ShippingQuoteClient.quote(ShippingQuoteClient.java:8)
+	at com.exemple.demo.ScenarioMain.lambda$main$15(ScenarioMain.java:106)
+	at com.exemple.demo.ScenarioMain$$Lambda/0x000077be48003000.run(Unknown Source)
+	at java.util.concurrent.ThreadPoolExecutor.runWorker(java.base@21.0.13.1/ThreadPoolExecutor.java:1144)
+	at java.util.concurrent.ThreadPoolExecutor$Worker.run(java.base@21.0.13.1/ThreadPoolExecutor.java:642)
+	at java.lang.Thread.runWith(java.base@21.0.13.1/Thread.java:1596)
+	at java.lang.Thread.run(java.base@21.0.13.1/Thread.java:1583)
+
+   Locked ownable synchronizers:
+	- <0x00000000ffc87688> (a java.util.concurrent.ThreadPoolExecutor$Worker)
+
+"http-nio-8080-exec-5" #23 [1412] daemon prio=5 os_prio=0 cpu=0.19ms elapsed=4.16s tid=0x000077bebc202ab0 nid=1412 waiting on condition  [0x000077be94abc000]
+   java.lang.Thread.State: TIMED_WAITING (sleeping)
+	at java.lang.Thread.sleep0(java.base@21.0.13.1/Native Method)
+	at java.lang.Thread.sleep(java.base@21.0.13.1/Thread.java:509)
+	at com.exemple.order.OrderService.pause(OrderService.java:44)
+	at com.exemple.shipping.ShippingQuoteClient.readResponse(ShippingQuoteClient.java:12)
+	at com.exemple.shipping.ShippingQuoteClient.quote(ShippingQuoteClient.java:8)
+	at com.exemple.demo.ScenarioMain.lambda$main$15(ScenarioMain.java:106)
+	at com.exemple.demo.ScenarioMain$$Lambda/0x000077be48003000.run(Unknown Source)
+	at java.util.concurrent.ThreadPoolExecutor.runWorker(java.base@21.0.13.1/ThreadPoolExecutor.java:1144)
+	at java.util.concurrent.ThreadPoolExecutor$Worker.run(java.base@21.0.13.1/ThreadPoolExecutor.java:642)
+	at java.lang.Thread.runWith(java.base@21.0.13.1/Thread.java:1596)
+	at java.lang.Thread.run(java.base@21.0.13.1/Thread.java:1583)
+
+   Locked ownable synchronizers:
+	- <0x00000000ffc879b8> (a java.util.concurrent.ThreadPoolExecutor$Worker)
+
+"http-nio-8080-exec-6" #24 [1413] daemon prio=5 os_prio=0 cpu=0.26ms elapsed=4.16s tid=0x000077bebc203c30 nid=1413 waiting on condition  [0x000077be949bc000]
+   java.lang.Thread.State: TIMED_WAITING (sleeping)
+	at java.lang.Thread.sleep0(java.base@21.0.13.1/Native Method)
+	at java.lang.Thread.sleep(java.base@21.0.13.1/Thread.java:509)
+	at com.exemple.order.OrderService.pause(OrderService.java:44)
+	at com.exemple.shipping.ShippingQuoteClient.readResponse(ShippingQuoteClient.java:12)
+	at com.exemple.shipping.ShippingQuoteClient.quote(ShippingQuoteClient.java:8)
+	at com.exemple.demo.ScenarioMain.lambda$main$15(ScenarioMain.java:106)
+	at com.exemple.demo.ScenarioMain$$Lambda/0x000077be48003000.run(Unknown Source)
+	at java.util.concurrent.ThreadPoolExecutor.runWorker(java.base@21.0.13.1/ThreadPoolExecutor.java:1144)
+	at java.util.concurrent.ThreadPoolExecutor$Worker.run(java.base@21.0.13.1/ThreadPoolExecutor.java:642)
+	at java.lang.Thread.runWith(java.base@21.0.13.1/Thread.java:1596)
+	at java.lang.Thread.run(java.base@21.0.13.1/Thread.java:1583)
+
+   Locked ownable synchronizers:
+	- <0x00000000ffc87ce8> (a java.util.concurrent.ThreadPoolExecutor$Worker)
+
+"http-nio-8080-exec-7" #25 [1414] daemon prio=5 os_prio=0 cpu=0.15ms elapsed=4.16s tid=0x000077bebc205230 nid=1414 waiting on condition  [0x000077be948bc000]
+   java.lang.Thread.State: TIMED_WAITING (sleeping)
+	at java.lang.Thread.sleep0(java.base@21.0.13.1/Native Method)
+	at java.lang.Thread.sleep(java.base@21.0.13.1/Thread.java:509)
+	at com.exemple.order.OrderService.pause(OrderService.java:44)
+	at com.exemple.shipping.ShippingQuoteClient.readResponse(ShippingQuoteClient.java:12)
+	at com.exemple.shipping.ShippingQuoteClient.quote(ShippingQuoteClient.java:8)
+	at com.exemple.demo.ScenarioMain.lambda$main$15(ScenarioMain.java:106)
+	at com.exemple.demo.ScenarioMain$$Lambda/0x000077be48003000.run(Unknown Source)
+	at java.util.concurrent.ThreadPoolExecutor.runWorker(java.base@21.0.13.1/ThreadPoolExecutor.java:1144)
+	at java.util.concurrent.ThreadPoolExecutor$Worker.run(java.base@21.0.13.1/ThreadPoolExecutor.java:642)
+	at java.lang.Thread.runWith(java.base@21.0.13.1/Thread.java:1596)
+	at java.lang.Thread.run(java.base@21.0.13.1/Thread.java:1583)
+
+   Locked ownable synchronizers:
+	- <0x00000000ffc88018> (a java.util.concurrent.ThreadPoolExecutor$Worker)
+
+"http-nio-8080-exec-8" #26 [1415] daemon prio=5 os_prio=0 cpu=0.22ms elapsed=4.16s tid=0x000077bebc206ac0 nid=1415 waiting on condition  [0x000077be947bc000]
+   java.lang.Thread.State: TIMED_WAITING (sleeping)
+	at java.lang.Thread.sleep0(java.base@21.0.13.1/Native Method)
+	at java.lang.Thread.sleep(java.base@21.0.13.1/Thread.java:509)
+	at com.exemple.order.OrderService.pause(OrderService.java:44)
+	at com.exemple.shipping.ShippingQuoteClient.readResponse(ShippingQuoteClient.java:12)
+	at com.exemple.shipping.ShippingQuoteClient.quote(ShippingQuoteClient.java:8)
+	at com.exemple.demo.ScenarioMain.lambda$main$15(ScenarioMain.java:106)
+	at com.exemple.demo.ScenarioMain$$Lambda/0x000077be48003000.run(Unknown Source)
+	at java.util.concurrent.ThreadPoolExecutor.runWorker(java.base@21.0.13.1/ThreadPoolExecutor.java:1144)
+	at java.util.concurrent.ThreadPoolExecutor$Worker.run(java.base@21.0.13.1/ThreadPoolExecutor.java:642)
+	at java.lang.Thread.runWith(java.base@21.0.13.1/Thread.java:1596)
+	at java.lang.Thread.run(java.base@21.0.13.1/Thread.java:1583)
+
+   Locked ownable synchronizers:
+	- <0x00000000ffc88348> (a java.util.concurrent.ThreadPoolExecutor$Worker)
+
+"http-nio-8080-exec-9" #27 [1416] daemon prio=5 os_prio=0 cpu=0.21ms elapsed=4.16s tid=0x000077bebc2080d0 nid=1416 waiting on condition  [0x000077be946bc000]
+   java.lang.Thread.State: TIMED_WAITING (sleeping)
+	at java.lang.Thread.sleep0(java.base@21.0.13.1/Native Method)
+	at java.lang.Thread.sleep(java.base@21.0.13.1/Thread.java:509)
+	at com.exemple.order.OrderService.pause(OrderService.java:44)
+	at com.exemple.shipping.ShippingQuoteClient.readResponse(ShippingQuoteClient.java:12)
+	at com.exemple.shipping.ShippingQuoteClient.quote(ShippingQuoteClient.java:8)
+	at com.exemple.demo.ScenarioMain.lambda$main$15(ScenarioMain.java:106)
+	at com.exemple.demo.ScenarioMain$$Lambda/0x000077be48003000.run(Unknown Source)
+	at java.util.concurrent.ThreadPoolExecutor.runWorker(java.base@21.0.13.1/ThreadPoolExecutor.java:1144)
+	at java.util.concurrent.ThreadPoolExecutor$Worker.run(java.base@21.0.13.1/ThreadPoolExecutor.java:642)
+	at java.lang.Thread.runWith(java.base@21.0.13.1/Thread.java:1596)
+	at java.lang.Thread.run(java.base@21.0.13.1/Thread.java:1583)
+
+   Locked ownable synchronizers:
+	- <0x00000000ffc88678> (a java.util.concurrent.ThreadPoolExecutor$Worker)
+
+"http-nio-8080-exec-10" #28 [1417] daemon prio=5 os_prio=0 cpu=0.20ms elapsed=4.16s tid=0x000077bebc209300 nid=1417 waiting on condition  [0x000077be945bc000]
+   java.lang.Thread.State: TIMED_WAITING (sleeping)
+	at java.lang.Thread.sleep0(java.base@21.0.13.1/Native Method)
+	at java.lang.Thread.sleep(java.base@21.0.13.1/Thread.java:509)
+	at com.exemple.order.OrderService.pause(OrderService.java:44)
+	at com.exemple.shipping.ShippingQuoteClient.readResponse(ShippingQuoteClient.java:12)
+	at com.exemple.shipping.ShippingQuoteClient.quote(ShippingQuoteClient.java:8)
+	at com.exemple.demo.ScenarioMain.lambda$main$15(ScenarioMain.java:106)
+	at com.exemple.demo.ScenarioMain$$Lambda/0x000077be48003000.run(Unknown Source)
+	at java.util.concurrent.ThreadPoolExecutor.runWorker(java.base@21.0.13.1/ThreadPoolExecutor.java:1144)
+	at java.util.concurrent.ThreadPoolExecutor$Worker.run(java.base@21.0.13.1/ThreadPoolExecutor.java:642)
+	at java.lang.Thread.runWith(java.base@21.0.13.1/Thread.java:1596)
+	at java.lang.Thread.run(java.base@21.0.13.1/Thread.java:1583)
+
+   Locked ownable synchronizers:
+	- <0x00000000ffc889a8> (a java.util.concurrent.ThreadPoolExecutor$Worker)
+
+"Attach Listener" #29 [1437] daemon prio=9 os_prio=0 cpu=0.35ms elapsed=0.10s tid=0x000077be2c000f60 nid=1437 waiting on condition  [0x0000000000000000]
+   java.lang.Thread.State: RUNNABLE
+
+   Locked ownable synchronizers:
+	- None
+
+"VM Thread" os_prio=0 cpu=0.98ms elapsed=4.20s tid=0x000077bebc1767a0 nid=1398 runnable  
+
+"VM Periodic Task Thread" os_prio=0 cpu=3.79ms elapsed=4.20s tid=0x000077bebc164df0 nid=1397 waiting on condition  
+
+"G1 Service" os_prio=0 cpu=0.31ms elapsed=4.21s tid=0x000077bebc14dd90 nid=1396 runnable  
+
+"G1 Refine#0" os_prio=0 cpu=0.12ms elapsed=4.21s tid=0x000077bebc14cdd0 nid=1395 runnable  
+
+"G1 Conc#0" os_prio=0 cpu=0.13ms elapsed=4.21s tid=0x000077bebc053b60 nid=1394 runnable  
+
+"G1 Main Marker" os_prio=0 cpu=0.16ms elapsed=4.21s tid=0x000077bebc052bc0 nid=1393 runnable  
+
+"GC Thread#0" os_prio=0 cpu=0.13ms elapsed=4.21s tid=0x000077bebc04f5c0 nid=1392 runnable  
+
+JNI global refs: 8, weak refs: 0
+

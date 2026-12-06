@@ -4,3 +4,6 @@
 *.zip binary
 # Fixtures are parsed byte-for-byte by the tests
 test/fixtures/** -text
+# Example artifacts are real dumps: keep them byte-for-byte (the READMEs stay normal text)
+examples/[0-9]*/** -text
+examples/[0-9]*/README*.md text eol=lf

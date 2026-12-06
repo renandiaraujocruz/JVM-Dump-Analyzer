@@ -1,0 +1,42 @@
+[2026-12-06T00:22:47.852+0000][0.009s][info][gc] Using G1
+[2026-12-06T00:22:48.662+0000][0.819s][info][gc] GC(0) Pause Young (Normal) (G1 Evacuation Pause) 14M->6M(252M) 3.335ms
+[2026-12-06T00:22:48.668+0000][0.825s][info][gc] GC(1) Pause Full (System.gc()) 6M->6M(27M) 5.430ms
+[2026-12-06T00:22:50.079+0000][2.236s][info][gc] GC(2) Pause Young (Normal) (G1 Evacuation Pause) 13M->10M(27M) 2.076ms
+[2026-12-06T00:22:50.085+0000][2.242s][info][gc] GC(3) Pause Full (System.gc()) 12M->8M(27M) 4.898ms
+[2026-12-06T00:22:51.491+0000][3.648s][info][gc] GC(4) Pause Young (Normal) (G1 Evacuation Pause) 14M->11M(27M) 2.343ms
+[2026-12-06T00:22:51.499+0000][3.656s][info][gc] GC(5) Pause Full (System.gc()) 14M->11M(27M) 5.510ms
+[2026-12-06T00:22:52.968+0000][5.064s][info][gc] GC(6) Pause Young (Normal) (G1 Evacuation Pause) 16M->12M(27M) 2.088ms
+[2026-12-06T00:22:52.975+0000][5.071s][info][gc] GC(7) Pause Full (System.gc()) 16M->13M(27M) 6.135ms
+[2026-12-06T00:22:53.680+0000][5.776s][info][gc] GC(8) Pause Young (Concurrent Start) (G1 Evacuation Pause) 17M->17M(139M) 2.551ms
+[2026-12-06T00:22:53.681+0000][5.777s][info][gc] GC(9) Concurrent Mark Cycle
+[2026-12-06T00:22:53.688+0000][5.784s][info][gc] GC(9) Pause Remark 17M->15M(54M) 0.840ms
+[2026-12-06T00:22:53.691+0000][5.787s][info][gc] GC(9) Pause Cleanup 15M->15M(54M) 0.114ms
+[2026-12-06T00:22:53.692+0000][5.788s][info][gc] GC(9) Concurrent Mark Cycle 11.449ms
+[2026-12-06T00:22:54.391+0000][6.487s][info][gc] GC(10) Pause Full (System.gc()) 19M->15M(54M) 6.520ms
+[2026-12-06T00:22:55.805+0000][7.901s][info][gc] GC(11) Pause Full (System.gc()) 23M->17M(54M) 7.684ms
+[2026-12-06T00:22:57.219+0000][9.315s][info][gc] GC(12) Pause Full (System.gc()) 25M->19M(54M) 8.846ms
+[2026-12-06T00:22:58.637+0000][10.733s][info][gc] GC(13) Pause Full (System.gc()) 28M->21M(54M) 10.493ms
+[2026-12-06T00:23:00.050+0000][12.146s][info][gc] GC(14) Pause Full (System.gc()) 30M->23M(54M) 10.157ms
+[2026-12-06T00:23:01.467+0000][13.563s][info][gc] GC(15) Pause Full (System.gc()) 32M->25M(54M) 12.034ms
+[2026-12-06T00:23:02.873+0000][14.969s][info][gc] GC(16) Pause Young (Concurrent Start) (G1 Evacuation Pause) 33M->30M(54M) 2.407ms
+[2026-12-06T00:23:02.873+0000][14.969s][info][gc] GC(17) Concurrent Mark Cycle
+[2026-12-06T00:23:02.886+0000][14.982s][info][gc] GC(18) Pause Full (System.gc()) 31M->28M(54M) 12.314ms
+[2026-12-06T00:23:02.887+0000][14.983s][info][gc] GC(17) Concurrent Mark Cycle 13.443ms
+[2026-12-06T00:23:04.290+0000][16.386s][info][gc] GC(19) Pause Young (Normal) (G1 Evacuation Pause) 35M->31M(54M) 2.072ms
+[2026-12-06T00:23:04.306+0000][16.402s][info][gc] GC(20) Pause Full (System.gc()) 33M->30M(54M) 14.466ms
+[2026-12-06T00:23:05.710+0000][17.806s][info][gc] GC(21) Pause Young (Concurrent Start) (G1 Evacuation Pause) 37M->34M(54M) 1.920ms
+[2026-12-06T00:23:05.711+0000][17.807s][info][gc] GC(22) Concurrent Mark Cycle
+[2026-12-06T00:23:05.724+0000][17.820s][info][gc] GC(23) Pause Full (System.gc()) 35M->32M(55M) 12.950ms
+[2026-12-06T00:23:05.725+0000][17.821s][info][gc] GC(22) Concurrent Mark Cycle 13.909ms
+[2026-12-06T00:23:07.128+0000][19.224s][info][gc] GC(24) Pause Young (Normal) (G1 Evacuation Pause) 39M->36M(55M) 1.519ms
+[2026-12-06T00:23:07.143+0000][19.239s][info][gc] GC(25) Pause Full (System.gc()) 37M->34M(60M) 13.600ms
+[2026-12-06T00:23:08.550+0000][20.646s][info][gc] GC(26) Pause Young (Concurrent Start) (G1 Evacuation Pause) 42M->39M(155M) 2.853ms
+[2026-12-06T00:23:08.551+0000][20.647s][info][gc] GC(27) Concurrent Mark Cycle
+[2026-12-06T00:23:08.563+0000][20.659s][info][gc] GC(28) Pause Full (System.gc()) 39M->36M(127M) 11.488ms
+[2026-12-06T00:23:08.564+0000][20.660s][info][gc] GC(27) Concurrent Mark Cycle 13.013ms
+[2026-12-06T00:23:09.985+0000][22.081s][info][gc] GC(29) Pause Full (System.gc()) 45M->38M(127M) 12.098ms
+[2026-12-06T00:23:11.401+0000][23.497s][info][gc] GC(30) Pause Full (System.gc()) 47M->40M(127M) 11.923ms
+[2026-12-06T00:23:12.817+0000][24.913s][info][gc] GC(31) Pause Full (System.gc()) 49M->43M(127M) 12.417ms
+[2026-12-06T00:23:14.234+0000][26.330s][info][gc] GC(32) Pause Full (System.gc()) 51M->45M(127M) 14.305ms
+[2026-12-06T00:23:15.653+0000][27.749s][info][gc] GC(33) Pause Full (System.gc()) 53M->47M(127M) 16.217ms
+[2026-12-06T00:23:17.071+0000][29.167s][info][gc] GC(34) Pause Full (System.gc()) 55M->49M(127M) 14.212ms

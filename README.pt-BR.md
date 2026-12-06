@@ -10,6 +10,8 @@ Funciona sozinho e não depende da skill `spec-council`. O pacote de evidências
 
 ## O que a ferramenta identifica
 
+Cada item abaixo tem um caso pronto em [`examples/`](examples/README.pt-BR.md), com artefatos reais e um passo a passo.
+
 ### Achados automáticos
 
 As regras em `analysis/rules.mjs` geram achados sozinhas. Cada um diz o que foi observado, o que se procurou e não se achou, o que o refutaria e seus limites.

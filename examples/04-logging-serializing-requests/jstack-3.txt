@@ -1,0 +1,365 @@
+2026-12-06 00:06:39
+Full thread dump OpenJDK 64-Bit Server VM (21.0.13.1+2-LTS mixed mode, sharing)
+                 JDK version: OpenJDK Runtime Environment Temurin-21.0.13.1+2 (21.0.13.1+2) (build 21.0.13.1+2-LTS)
+
+Threads class SMR info:
+_java_thread_list=0x00007f9820002080, length=23, elements={
+0x00007f98a402ac20, 0x00007f98a417f8a0, 0x00007f98a4180e10, 0x00007f98a41825a0,
+0x00007f98a4183be0, 0x00007f98a4185180, 0x00007f98a4186cc0, 0x00007f98a4188380,
+0x00007f98a41d4140, 0x00007f98a41d7230, 0x00007f98a41fa6c0, 0x00007f98a41fb870,
+0x00007f98a41fca60, 0x00007f98a42094c0, 0x00007f98a420a540, 0x00007f98a420b6c0,
+0x00007f98a420ccc0, 0x00007f98a420e550, 0x00007f98a420fb60, 0x00007f98a4210d90,
+0x00007f98a42123b0, 0x00007f98a42135f0, 0x00007f9820000f60
+}
+
+"main" #1 [518] prio=5 os_prio=0 cpu=48.61ms elapsed=14.73s tid=0x00007f98a402ac20 nid=518 waiting on condition  [0x00007f98ab3ed000]
+   java.lang.Thread.State: WAITING (parking)
+	at jdk.internal.misc.Unsafe.park(java.base@21.0.13.1/Native Method)
+	- parking to wait for  <0x00000000ffc8e958> (a java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject)
+	at java.util.concurrent.locks.LockSupport.park(java.base@21.0.13.1/LockSupport.java:371)
+	at java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionNode.block(java.base@21.0.13.1/AbstractQueuedSynchronizer.java:519)
+	at java.util.concurrent.ForkJoinPool.unmanagedBlock(java.base@21.0.13.1/ForkJoinPool.java:3780)
+	at java.util.concurrent.ForkJoinPool.managedBlock(java.base@21.0.13.1/ForkJoinPool.java:3725)
+	at java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject.await(java.base@21.0.13.1/AbstractQueuedSynchronizer.java:1746)
+	at java.util.concurrent.LinkedBlockingQueue.take(java.base@21.0.13.1/LinkedBlockingQueue.java:435)
+	at com.exemple.demo.ScenarioMain.awaitShutdown(ScenarioMain.java:163)
+	at com.exemple.demo.ScenarioMain.main(ScenarioMain.java:158)
+
+   Locked ownable synchronizers:
+	- None
+
+"Reference Handler" #9 [526] daemon prio=10 os_prio=0 cpu=0.25ms elapsed=14.71s tid=0x00007f98a417f8a0 nid=526 waiting on condition  [0x00007f988c1f8000]
+   java.lang.Thread.State: RUNNABLE
+	at java.lang.ref.Reference.waitForReferencePendingList(java.base@21.0.13.1/Native Method)
+	at java.lang.ref.Reference.processPendingReferences(java.base@21.0.13.1/Reference.java:246)
+	at java.lang.ref.Reference$ReferenceHandler.run(java.base@21.0.13.1/Reference.java:208)
+
+   Locked ownable synchronizers:
+	- None
+
+"Finalizer" #10 [527] daemon prio=8 os_prio=0 cpu=0.27ms elapsed=14.71s tid=0x00007f98a4180e10 nid=527 in Object.wait()  [0x00007f9836d11000]
+   java.lang.Thread.State: WAITING (on object monitor)
+	at java.lang.Object.wait0(java.base@21.0.13.1/Native Method)
+	- waiting on <0x00000000ffd025f0> (a java.lang.ref.NativeReferenceQueue$Lock)
+	at java.lang.Object.wait(java.base@21.0.13.1/Object.java:366)
+	at java.lang.Object.wait(java.base@21.0.13.1/Object.java:339)
+	at java.lang.ref.NativeReferenceQueue.await(java.base@21.0.13.1/NativeReferenceQueue.java:48)
+	at java.lang.ref.ReferenceQueue.remove0(java.base@21.0.13.1/ReferenceQueue.java:158)
+	at java.lang.ref.NativeReferenceQueue.remove(java.base@21.0.13.1/NativeReferenceQueue.java:89)
+	- locked <0x00000000ffd025f0> (a java.lang.ref.NativeReferenceQueue$Lock)
+	at java.lang.ref.Finalizer$FinalizerThread.run(java.base@21.0.13.1/Finalizer.java:173)
+
+   Locked ownable synchronizers:
+	- None
+
+"Signal Dispatcher" #11 [528] daemon prio=9 os_prio=0 cpu=0.51ms elapsed=14.71s tid=0x00007f98a41825a0 nid=528 waiting on condition  [0x0000000000000000]
+   java.lang.Thread.State: RUNNABLE
+
+   Locked ownable synchronizers:
+	- None
+
+"Service Thread" #12 [529] daemon prio=9 os_prio=0 cpu=0.15ms elapsed=14.71s tid=0x00007f98a4183be0 nid=529 runnable  [0x0000000000000000]
+   java.lang.Thread.State: RUNNABLE
+
+   Locked ownable synchronizers:
+	- None
+
+"Monitor Deflation Thread" #13 [530] daemon prio=9 os_prio=0 cpu=2.36ms elapsed=14.71s tid=0x00007f98a4185180 nid=530 runnable  [0x0000000000000000]
+   java.lang.Thread.State: RUNNABLE
+
+   Locked ownable synchronizers:
+	- None
+
+"C2 CompilerThread0" #14 [531] daemon prio=9 os_prio=0 cpu=29.01ms elapsed=14.71s tid=0x00007f98a4186cc0 nid=531 waiting on condition  [0x0000000000000000]
+   java.lang.Thread.State: RUNNABLE
+   No compile task
+
+   Locked ownable synchronizers:
+	- None
+
+"C1 CompilerThread0" #16 [532] daemon prio=9 os_prio=0 cpu=43.24ms elapsed=14.71s tid=0x00007f98a4188380 nid=532 waiting on condition  [0x0000000000000000]
+   java.lang.Thread.State: RUNNABLE
+   No compile task
+
+   Locked ownable synchronizers:
+	- None
+
+"Notification Thread" #17 [533] daemon prio=9 os_prio=0 cpu=0.13ms elapsed=14.71s tid=0x00007f98a41d4140 nid=533 runnable  [0x0000000000000000]
+   java.lang.Thread.State: RUNNABLE
+
+   Locked ownable synchronizers:
+	- None
+
+"Common-Cleaner" #18 [534] daemon prio=8 os_prio=0 cpu=0.37ms elapsed=14.71s tid=0x00007f98a41d7230 nid=534 waiting on condition  [0x00007f9836611000]
+   java.lang.Thread.State: TIMED_WAITING (parking)
+	at jdk.internal.misc.Unsafe.park(java.base@21.0.13.1/Native Method)
+	- parking to wait for  <0x00000000ffd11ea0> (a java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject)
+	at java.util.concurrent.locks.LockSupport.parkNanos(java.base@21.0.13.1/LockSupport.java:269)
+	at java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject.await(java.base@21.0.13.1/AbstractQueuedSynchronizer.java:1886)
+	at java.lang.ref.ReferenceQueue.await(java.base@21.0.13.1/ReferenceQueue.java:71)
+	at java.lang.ref.ReferenceQueue.remove0(java.base@21.0.13.1/ReferenceQueue.java:143)
+	at java.lang.ref.ReferenceQueue.remove(java.base@21.0.13.1/ReferenceQueue.java:218)
+	at jdk.internal.ref.CleanerImpl.run(java.base@21.0.13.1/CleanerImpl.java:140)
+	at java.lang.Thread.runWith(java.base@21.0.13.1/Thread.java:1596)
+	at java.lang.Thread.run(java.base@21.0.13.1/Thread.java:1583)
+	at jdk.internal.misc.InnocuousThread.run(java.base@21.0.13.1/InnocuousThread.java:186)
+
+   Locked ownable synchronizers:
+	- None
+
+"http-nio-8080-exec-1" #19 [535] daemon prio=5 os_prio=0 cpu=3.92ms elapsed=14.68s tid=0x00007f98a41fa6c0 nid=535 waiting for monitor entry  [0x00007f9836511000]
+   java.lang.Thread.State: BLOCKED (on object monitor)
+	at com.exemple.audit.AuditLog$1.publish(AuditLog.java:21)
+	- waiting to lock <0x00000000ffabb390> (a com.exemple.audit.AuditLog$1)
+	at java.util.logging.Logger.log(java.logging@21.0.13.1/Logger.java:983)
+	at java.util.logging.Logger.doLog(java.logging@21.0.13.1/Logger.java:1010)
+	at java.util.logging.Logger.log(java.logging@21.0.13.1/Logger.java:1076)
+	at com.exemple.audit.AuditLog.record(AuditLog.java:31)
+	at com.exemple.demo.ScenarioMain.lambda$main$7(ScenarioMain.java:68)
+	at com.exemple.demo.ScenarioMain$$Lambda/0x00007f9838002000.run(Unknown Source)
+	at java.util.concurrent.ThreadPoolExecutor.runWorker(java.base@21.0.13.1/ThreadPoolExecutor.java:1144)
+	at java.util.concurrent.ThreadPoolExecutor$Worker.run(java.base@21.0.13.1/ThreadPoolExecutor.java:642)
+	at java.lang.Thread.runWith(java.base@21.0.13.1/Thread.java:1596)
+	at java.lang.Thread.run(java.base@21.0.13.1/Thread.java:1583)
+
+   Locked ownable synchronizers:
+	- <0x00000000ffd29750> (a java.util.concurrent.ThreadPoolExecutor$Worker)
+
+"http-nio-8080-exec-2" #20 [536] daemon prio=5 os_prio=0 cpu=26.60ms elapsed=14.68s tid=0x00007f98a41fb870 nid=536 waiting on condition  [0x00007f9836410000]
+   java.lang.Thread.State: TIMED_WAITING (sleeping)
+	at java.lang.Thread.sleep0(java.base@21.0.13.1/Native Method)
+	at java.lang.Thread.sleep(java.base@21.0.13.1/Thread.java:509)
+	at com.exemple.audit.AuditLog$SlowAuditStream.slow(AuditLog.java:39)
+	at com.exemple.audit.AuditLog$SlowAuditStream.write(AuditLog.java:37)
+	at sun.nio.cs.StreamEncoder.writeBytes(java.base@21.0.13.1/StreamEncoder.java:309)
+	at sun.nio.cs.StreamEncoder.implFlushBuffer(java.base@21.0.13.1/StreamEncoder.java:405)
+	at sun.nio.cs.StreamEncoder.implFlush(java.base@21.0.13.1/StreamEncoder.java:410)
+	at sun.nio.cs.StreamEncoder.lockedFlush(java.base@21.0.13.1/StreamEncoder.java:214)
+	at sun.nio.cs.StreamEncoder.flush(java.base@21.0.13.1/StreamEncoder.java:201)
+	at java.io.OutputStreamWriter.flush(java.base@21.0.13.1/OutputStreamWriter.java:262)
+	at java.util.logging.StreamHandler.flush0(java.logging@21.0.13.1/StreamHandler.java:301)
+	at java.util.logging.StreamHandler.flush(java.logging@21.0.13.1/StreamHandler.java:294)
+	- locked <0x00000000ffabb390> (a com.exemple.audit.AuditLog$1)
+	at com.exemple.audit.AuditLog$1.publish(AuditLog.java:22)
+	- locked <0x00000000ffabb390> (a com.exemple.audit.AuditLog$1)
+	at java.util.logging.Logger.log(java.logging@21.0.13.1/Logger.java:983)
+	at java.util.logging.Logger.doLog(java.logging@21.0.13.1/Logger.java:1010)
+	at java.util.logging.Logger.log(java.logging@21.0.13.1/Logger.java:1076)
+	at com.exemple.audit.AuditLog.record(AuditLog.java:31)
+	at com.exemple.demo.ScenarioMain.lambda$main$7(ScenarioMain.java:68)
+	at com.exemple.demo.ScenarioMain$$Lambda/0x00007f9838002000.run(Unknown Source)
+	at java.util.concurrent.ThreadPoolExecutor.runWorker(java.base@21.0.13.1/ThreadPoolExecutor.java:1144)
+	at java.util.concurrent.ThreadPoolExecutor$Worker.run(java.base@21.0.13.1/ThreadPoolExecutor.java:642)
+	at java.lang.Thread.runWith(java.base@21.0.13.1/Thread.java:1596)
+	at java.lang.Thread.run(java.base@21.0.13.1/Thread.java:1583)
+
+   Locked ownable synchronizers:
+	- <0x00000000ffabfae8> (a java.util.concurrent.locks.ReentrantLock$NonfairSync)
+	- <0x00000000ffc87028> (a java.util.concurrent.ThreadPoolExecutor$Worker)
+
+"http-nio-8080-exec-3" #21 [537] daemon prio=5 os_prio=0 cpu=2.42ms elapsed=14.68s tid=0x00007f98a41fca60 nid=537 waiting for monitor entry  [0x00007f9836311000]
+   java.lang.Thread.State: BLOCKED (on object monitor)
+	at com.exemple.audit.AuditLog$1.publish(AuditLog.java:21)
+	- waiting to lock <0x00000000ffabb390> (a com.exemple.audit.AuditLog$1)
+	at java.util.logging.Logger.log(java.logging@21.0.13.1/Logger.java:983)
+	at java.util.logging.Logger.doLog(java.logging@21.0.13.1/Logger.java:1010)
+	at java.util.logging.Logger.log(java.logging@21.0.13.1/Logger.java:1076)
+	at com.exemple.audit.AuditLog.record(AuditLog.java:31)
+	at com.exemple.demo.ScenarioMain.lambda$main$7(ScenarioMain.java:68)
+	at com.exemple.demo.ScenarioMain$$Lambda/0x00007f9838002000.run(Unknown Source)
+	at java.util.concurrent.ThreadPoolExecutor.runWorker(java.base@21.0.13.1/ThreadPoolExecutor.java:1144)
+	at java.util.concurrent.ThreadPoolExecutor$Worker.run(java.base@21.0.13.1/ThreadPoolExecutor.java:642)
+	at java.lang.Thread.runWith(java.base@21.0.13.1/Thread.java:1596)
+	at java.lang.Thread.run(java.base@21.0.13.1/Thread.java:1583)
+
+   Locked ownable synchronizers:
+	- <0x00000000ffc87358> (a java.util.concurrent.ThreadPoolExecutor$Worker)
+
+"http-nio-8080-exec-4" #22 [538] daemon prio=5 os_prio=0 cpu=2.47ms elapsed=14.68s tid=0x00007f98a42094c0 nid=538 waiting for monitor entry  [0x00007f9836211000]
+   java.lang.Thread.State: BLOCKED (on object monitor)
+	at com.exemple.audit.AuditLog$1.publish(AuditLog.java:21)
+	- waiting to lock <0x00000000ffabb390> (a com.exemple.audit.AuditLog$1)
+	at java.util.logging.Logger.log(java.logging@21.0.13.1/Logger.java:983)
+	at java.util.logging.Logger.doLog(java.logging@21.0.13.1/Logger.java:1010)
+	at java.util.logging.Logger.log(java.logging@21.0.13.1/Logger.java:1076)
+	at com.exemple.audit.AuditLog.record(AuditLog.java:31)
+	at com.exemple.demo.ScenarioMain.lambda$main$7(ScenarioMain.java:68)
+	at com.exemple.demo.ScenarioMain$$Lambda/0x00007f9838002000.run(Unknown Source)
+	at java.util.concurrent.ThreadPoolExecutor.runWorker(java.base@21.0.13.1/ThreadPoolExecutor.java:1144)
+	at java.util.concurrent.ThreadPoolExecutor$Worker.run(java.base@21.0.13.1/ThreadPoolExecutor.java:642)
+	at java.lang.Thread.runWith(java.base@21.0.13.1/Thread.java:1596)
+	at java.lang.Thread.run(java.base@21.0.13.1/Thread.java:1583)
+
+   Locked ownable synchronizers:
+	- <0x00000000ffc87688> (a java.util.concurrent.ThreadPoolExecutor$Worker)
+
+"http-nio-8080-exec-5" #23 [539] daemon prio=5 os_prio=0 cpu=1.80ms elapsed=14.68s tid=0x00007f98a420a540 nid=539 waiting for monitor entry  [0x00007f9836111000]
+   java.lang.Thread.State: BLOCKED (on object monitor)
+	at com.exemple.audit.AuditLog$1.publish(AuditLog.java:21)
+	- waiting to lock <0x00000000ffabb390> (a com.exemple.audit.AuditLog$1)
+	at java.util.logging.Logger.log(java.logging@21.0.13.1/Logger.java:983)
+	at java.util.logging.Logger.doLog(java.logging@21.0.13.1/Logger.java:1010)
+	at java.util.logging.Logger.log(java.logging@21.0.13.1/Logger.java:1076)
+	at com.exemple.audit.AuditLog.record(AuditLog.java:31)
+	at com.exemple.demo.ScenarioMain.lambda$main$7(ScenarioMain.java:68)
+	at com.exemple.demo.ScenarioMain$$Lambda/0x00007f9838002000.run(Unknown Source)
+	at java.util.concurrent.ThreadPoolExecutor.runWorker(java.base@21.0.13.1/ThreadPoolExecutor.java:1144)
+	at java.util.concurrent.ThreadPoolExecutor$Worker.run(java.base@21.0.13.1/ThreadPoolExecutor.java:642)
+	at java.lang.Thread.runWith(java.base@21.0.13.1/Thread.java:1596)
+	at java.lang.Thread.run(java.base@21.0.13.1/Thread.java:1583)
+
+   Locked ownable synchronizers:
+	- <0x00000000ffc879b8> (a java.util.concurrent.ThreadPoolExecutor$Worker)
+
+"http-nio-8080-exec-6" #24 [540] daemon prio=5 os_prio=0 cpu=1.26ms elapsed=14.68s tid=0x00007f98a420b6c0 nid=540 waiting for monitor entry  [0x00007f9836011000]
+   java.lang.Thread.State: BLOCKED (on object monitor)
+	at com.exemple.audit.AuditLog$1.publish(AuditLog.java:21)
+	- waiting to lock <0x00000000ffabb390> (a com.exemple.audit.AuditLog$1)
+	at java.util.logging.Logger.log(java.logging@21.0.13.1/Logger.java:983)
+	at java.util.logging.Logger.doLog(java.logging@21.0.13.1/Logger.java:1010)
+	at java.util.logging.Logger.log(java.logging@21.0.13.1/Logger.java:1076)
+	at com.exemple.audit.AuditLog.record(AuditLog.java:31)
+	at com.exemple.demo.ScenarioMain.lambda$main$7(ScenarioMain.java:68)
+	at com.exemple.demo.ScenarioMain$$Lambda/0x00007f9838002000.run(Unknown Source)
+	at java.util.concurrent.ThreadPoolExecutor.runWorker(java.base@21.0.13.1/ThreadPoolExecutor.java:1144)
+	at java.util.concurrent.ThreadPoolExecutor$Worker.run(java.base@21.0.13.1/ThreadPoolExecutor.java:642)
+	at java.lang.Thread.runWith(java.base@21.0.13.1/Thread.java:1596)
+	at java.lang.Thread.run(java.base@21.0.13.1/Thread.java:1583)
+
+   Locked ownable synchronizers:
+	- <0x00000000ffc87ce8> (a java.util.concurrent.ThreadPoolExecutor$Worker)
+
+"http-nio-8080-exec-7" #25 [541] daemon prio=5 os_prio=0 cpu=1.71ms elapsed=14.68s tid=0x00007f98a420ccc0 nid=541 waiting for monitor entry  [0x00007f9835f11000]
+   java.lang.Thread.State: BLOCKED (on object monitor)
+	at com.exemple.audit.AuditLog$1.publish(AuditLog.java:21)
+	- waiting to lock <0x00000000ffabb390> (a com.exemple.audit.AuditLog$1)
+	at java.util.logging.Logger.log(java.logging@21.0.13.1/Logger.java:983)
+	at java.util.logging.Logger.doLog(java.logging@21.0.13.1/Logger.java:1010)
+	at java.util.logging.Logger.log(java.logging@21.0.13.1/Logger.java:1076)
+	at com.exemple.audit.AuditLog.record(AuditLog.java:31)
+	at com.exemple.demo.ScenarioMain.lambda$main$7(ScenarioMain.java:68)
+	at com.exemple.demo.ScenarioMain$$Lambda/0x00007f9838002000.run(Unknown Source)
+	at java.util.concurrent.ThreadPoolExecutor.runWorker(java.base@21.0.13.1/ThreadPoolExecutor.java:1144)
+	at java.util.concurrent.ThreadPoolExecutor$Worker.run(java.base@21.0.13.1/ThreadPoolExecutor.java:642)
+	at java.lang.Thread.runWith(java.base@21.0.13.1/Thread.java:1596)
+	at java.lang.Thread.run(java.base@21.0.13.1/Thread.java:1583)
+
+   Locked ownable synchronizers:
+	- <0x00000000ffc88018> (a java.util.concurrent.ThreadPoolExecutor$Worker)
+
+"http-nio-8080-exec-8" #26 [542] daemon prio=5 os_prio=0 cpu=13.64ms elapsed=14.68s tid=0x00007f98a420e550 nid=542 waiting for monitor entry  [0x00007f9835e11000]
+   java.lang.Thread.State: BLOCKED (on object monitor)
+	at com.exemple.audit.AuditLog$1.publish(AuditLog.java:21)
+	- waiting to lock <0x00000000ffabb390> (a com.exemple.audit.AuditLog$1)
+	at java.util.logging.Logger.log(java.logging@21.0.13.1/Logger.java:983)
+	at java.util.logging.Logger.doLog(java.logging@21.0.13.1/Logger.java:1010)
+	at java.util.logging.Logger.log(java.logging@21.0.13.1/Logger.java:1076)
+	at com.exemple.audit.AuditLog.record(AuditLog.java:31)
+	at com.exemple.demo.ScenarioMain.lambda$main$7(ScenarioMain.java:68)
+	at com.exemple.demo.ScenarioMain$$Lambda/0x00007f9838002000.run(Unknown Source)
+	at java.util.concurrent.ThreadPoolExecutor.runWorker(java.base@21.0.13.1/ThreadPoolExecutor.java:1144)
+	at java.util.concurrent.ThreadPoolExecutor$Worker.run(java.base@21.0.13.1/ThreadPoolExecutor.java:642)
+	at java.lang.Thread.runWith(java.base@21.0.13.1/Thread.java:1596)
+	at java.lang.Thread.run(java.base@21.0.13.1/Thread.java:1583)
+
+   Locked ownable synchronizers:
+	- <0x00000000ffc88348> (a java.util.concurrent.ThreadPoolExecutor$Worker)
+
+"http-nio-8080-exec-9" #27 [543] daemon prio=5 os_prio=0 cpu=0.18ms elapsed=14.68s tid=0x00007f98a420fb60 nid=543 waiting on condition  [0x00007f9835d11000]
+   java.lang.Thread.State: WAITING (parking)
+	at jdk.internal.misc.Unsafe.park(java.base@21.0.13.1/Native Method)
+	- parking to wait for  <0x00000000ffd27ba0> (a java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject)
+	at java.util.concurrent.locks.LockSupport.park(java.base@21.0.13.1/LockSupport.java:371)
+	at java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionNode.block(java.base@21.0.13.1/AbstractQueuedSynchronizer.java:519)
+	at java.util.concurrent.ForkJoinPool.unmanagedBlock(java.base@21.0.13.1/ForkJoinPool.java:3780)
+	at java.util.concurrent.ForkJoinPool.managedBlock(java.base@21.0.13.1/ForkJoinPool.java:3725)
+	at java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject.await(java.base@21.0.13.1/AbstractQueuedSynchronizer.java:1746)
+	at java.util.concurrent.LinkedBlockingQueue.take(java.base@21.0.13.1/LinkedBlockingQueue.java:435)
+	at java.util.concurrent.ThreadPoolExecutor.getTask(java.base@21.0.13.1/ThreadPoolExecutor.java:1070)
+	at java.util.concurrent.ThreadPoolExecutor.runWorker(java.base@21.0.13.1/ThreadPoolExecutor.java:1130)
+	at java.util.concurrent.ThreadPoolExecutor$Worker.run(java.base@21.0.13.1/ThreadPoolExecutor.java:642)
+	at java.lang.Thread.runWith(java.base@21.0.13.1/Thread.java:1596)
+	at java.lang.Thread.run(java.base@21.0.13.1/Thread.java:1583)
+
+   Locked ownable synchronizers:
+	- None
+
+"http-nio-8080-exec-10" #28 [544] daemon prio=5 os_prio=0 cpu=0.15ms elapsed=14.68s tid=0x00007f98a4210d90 nid=544 waiting on condition  [0x00007f9835c11000]
+   java.lang.Thread.State: WAITING (parking)
+	at jdk.internal.misc.Unsafe.park(java.base@21.0.13.1/Native Method)
+	- parking to wait for  <0x00000000ffd27ba0> (a java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject)
+	at java.util.concurrent.locks.LockSupport.park(java.base@21.0.13.1/LockSupport.java:371)
+	at java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionNode.block(java.base@21.0.13.1/AbstractQueuedSynchronizer.java:519)
+	at java.util.concurrent.ForkJoinPool.unmanagedBlock(java.base@21.0.13.1/ForkJoinPool.java:3780)
+	at java.util.concurrent.ForkJoinPool.managedBlock(java.base@21.0.13.1/ForkJoinPool.java:3725)
+	at java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject.await(java.base@21.0.13.1/AbstractQueuedSynchronizer.java:1746)
+	at java.util.concurrent.LinkedBlockingQueue.take(java.base@21.0.13.1/LinkedBlockingQueue.java:435)
+	at java.util.concurrent.ThreadPoolExecutor.getTask(java.base@21.0.13.1/ThreadPoolExecutor.java:1070)
+	at java.util.concurrent.ThreadPoolExecutor.runWorker(java.base@21.0.13.1/ThreadPoolExecutor.java:1130)
+	at java.util.concurrent.ThreadPoolExecutor$Worker.run(java.base@21.0.13.1/ThreadPoolExecutor.java:642)
+	at java.lang.Thread.runWith(java.base@21.0.13.1/Thread.java:1596)
+	at java.lang.Thread.run(java.base@21.0.13.1/Thread.java:1583)
+
+   Locked ownable synchronizers:
+	- None
+
+"http-nio-8080-exec-11" #29 [545] daemon prio=5 os_prio=0 cpu=0.20ms elapsed=14.68s tid=0x00007f98a42123b0 nid=545 waiting on condition  [0x00007f9835b11000]
+   java.lang.Thread.State: WAITING (parking)
+	at jdk.internal.misc.Unsafe.park(java.base@21.0.13.1/Native Method)
+	- parking to wait for  <0x00000000ffd27ba0> (a java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject)
+	at java.util.concurrent.locks.LockSupport.park(java.base@21.0.13.1/LockSupport.java:371)
+	at java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionNode.block(java.base@21.0.13.1/AbstractQueuedSynchronizer.java:519)
+	at java.util.concurrent.ForkJoinPool.unmanagedBlock(java.base@21.0.13.1/ForkJoinPool.java:3780)
+	at java.util.concurrent.ForkJoinPool.managedBlock(java.base@21.0.13.1/ForkJoinPool.java:3725)
+	at java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject.await(java.base@21.0.13.1/AbstractQueuedSynchronizer.java:1746)
+	at java.util.concurrent.LinkedBlockingQueue.take(java.base@21.0.13.1/LinkedBlockingQueue.java:435)
+	at java.util.concurrent.ThreadPoolExecutor.getTask(java.base@21.0.13.1/ThreadPoolExecutor.java:1070)
+	at java.util.concurrent.ThreadPoolExecutor.runWorker(java.base@21.0.13.1/ThreadPoolExecutor.java:1130)
+	at java.util.concurrent.ThreadPoolExecutor$Worker.run(java.base@21.0.13.1/ThreadPoolExecutor.java:642)
+	at java.lang.Thread.runWith(java.base@21.0.13.1/Thread.java:1596)
+	at java.lang.Thread.run(java.base@21.0.13.1/Thread.java:1583)
+
+   Locked ownable synchronizers:
+	- None
+
+"http-nio-8080-exec-12" #30 [546] daemon prio=5 os_prio=0 cpu=0.17ms elapsed=14.68s tid=0x00007f98a42135f0 nid=546 waiting on condition  [0x00007f9835a11000]
+   java.lang.Thread.State: WAITING (parking)
+	at jdk.internal.misc.Unsafe.park(java.base@21.0.13.1/Native Method)
+	- parking to wait for  <0x00000000ffd27ba0> (a java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject)
+	at java.util.concurrent.locks.LockSupport.park(java.base@21.0.13.1/LockSupport.java:371)
+	at java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionNode.block(java.base@21.0.13.1/AbstractQueuedSynchronizer.java:519)
+	at java.util.concurrent.ForkJoinPool.unmanagedBlock(java.base@21.0.13.1/ForkJoinPool.java:3780)
+	at java.util.concurrent.ForkJoinPool.managedBlock(java.base@21.0.13.1/ForkJoinPool.java:3725)
+	at java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject.await(java.base@21.0.13.1/AbstractQueuedSynchronizer.java:1746)
+	at java.util.concurrent.LinkedBlockingQueue.take(java.base@21.0.13.1/LinkedBlockingQueue.java:435)
+	at java.util.concurrent.ThreadPoolExecutor.getTask(java.base@21.0.13.1/ThreadPoolExecutor.java:1070)
+	at java.util.concurrent.ThreadPoolExecutor.runWorker(java.base@21.0.13.1/ThreadPoolExecutor.java:1130)
+	at java.util.concurrent.ThreadPoolExecutor$Worker.run(java.base@21.0.13.1/ThreadPoolExecutor.java:642)
+	at java.lang.Thread.runWith(java.base@21.0.13.1/Thread.java:1596)
+	at java.lang.Thread.run(java.base@21.0.13.1/Thread.java:1583)
+
+   Locked ownable synchronizers:
+	- None
+
+"Attach Listener" #32 [566] daemon prio=9 os_prio=0 cpu=0.72ms elapsed=10.61s tid=0x00007f9820000f60 nid=566 waiting on condition  [0x0000000000000000]
+   java.lang.Thread.State: RUNNABLE
+
+   Locked ownable synchronizers:
+	- None
+
+"VM Thread" os_prio=0 cpu=6.23ms elapsed=14.72s tid=0x00007f98a41767a0 nid=525 runnable  
+
+"VM Periodic Task Thread" os_prio=0 cpu=11.94ms elapsed=14.72s tid=0x00007f98a4164df0 nid=524 waiting on condition  
+
+"G1 Service" os_prio=0 cpu=0.77ms elapsed=14.73s tid=0x00007f98a414ddb0 nid=523 runnable  
+
+"G1 Refine#0" os_prio=0 cpu=0.14ms elapsed=14.73s tid=0x00007f98a414cdf0 nid=522 runnable  
+
+"G1 Conc#0" os_prio=0 cpu=0.12ms elapsed=14.73s tid=0x00007f98a4053b80 nid=521 runnable  
+
+"G1 Main Marker" os_prio=0 cpu=0.19ms elapsed=14.73s tid=0x00007f98a4052be0 nid=520 runnable  
+
+"GC Thread#0" os_prio=0 cpu=0.21ms elapsed=14.73s tid=0x00007f98a404f5e0 nid=519 runnable  
+
+JNI global refs: 8, weak refs: 0
+

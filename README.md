@@ -12,6 +12,8 @@ The interface is available in English and Portuguese (see [Languages](#languages
 
 ## What it can detect
 
+Every item below has a ready-made case in [`examples/`](examples/README.md), with real artifacts and a step-by-step guide.
+
 ### Automatic findings
 
 The rules in `analysis/rules.mjs` produce findings on their own. Each one says what was observed, what was searched for and not found, what would refute it, and its limits.

@@ -1,0 +1,924 @@
+2026-12-06 00:21:50
+Full thread dump OpenJDK 64-Bit Server VM (21.0.13.1+2-LTS mixed mode, sharing)
+                 JDK version: OpenJDK Runtime Environment Temurin-21.0.13.1+2 (21.0.13.1+2) (build 21.0.13.1+2-LTS)
+
+Threads class SMR info:
+_java_thread_list=0x00007524b4002b30, length=63, elements={
+0x000075254402c880, 0x00007525441a45c0, 0x00007525441a5cc0, 0x00007525441a76d0,
+0x00007525441a8f00, 0x00007525441aa650, 0x00007525441ac340, 0x00007525441adc20,
+0x000075254420d4d0, 0x0000752544211040, 0x0000752544244c20, 0x0000752544246000,
+0x0000752544247300, 0x000075254424beb0, 0x000075254424d4e0, 0x000075254424ec00,
+0x000075254424ffb0, 0x0000752544251a10, 0x00007525442531e0, 0x00007525442545a0,
+0x0000752544255d80, 0x0000752544257150, 0x000075254425e610, 0x000075254425f8f0,
+0x0000752544260ce0, 0x00007525442620d0, 0x00007525442633e0, 0x00007525442646f0,
+0x0000752544265b00, 0x0000752544266f10, 0x0000752544268100, 0x0000752544269700,
+0x000075254426af40, 0x000075254426c610, 0x000075254426de60, 0x000075254426f6b0,
+0x0000752544270dd0, 0x00007525442724f0, 0x0000752544273c00, 0x0000752544275470,
+0x0000752544276cf0, 0x0000752544278570, 0x0000752544279c80, 0x000075254427b510,
+0x000075254427cdb0, 0x000075254427e650, 0x000075254427ff00, 0x00007525442817b0,
+0x0000752544283070, 0x0000752544284bd0, 0x00007525442864a0, 0x0000752544287d70,
+0x0000752544289240, 0x000075254428a710, 0x000075254428bc50, 0x000075254428d370,
+0x000075254428f1d0, 0x0000752544290d70, 0x0000752544292680, 0x0000752544293f90,
+0x00007525442958b0, 0x00007525442971d0, 0x00007524b4001890
+}
+
+"main" #1 [36] prio=5 os_prio=0 cpu=64.03ms elapsed=4.21s tid=0x000075254402c880 nid=36 waiting on condition  [0x00007525487a0000]
+   java.lang.Thread.State: TIMED_WAITING (sleeping)
+	at java.lang.Thread.sleep0(java.base@21.0.13.1/Native Method)
+	at java.lang.Thread.sleep(java.base@21.0.13.1/Thread.java:509)
+	at com.exemple.order.OrderService.pause(OrderService.java:44)
+	at com.exemple.demo.ScenarioMain.awaitPhase2(ScenarioMain.java:177)
+	at com.exemple.demo.ScenarioMain.main(ScenarioMain.java:147)
+
+   Locked ownable synchronizers:
+	- None
+
+"Reference Handler" #9 [44] daemon prio=10 os_prio=0 cpu=0.25ms elapsed=4.19s tid=0x00007525441a45c0 nid=44 waiting on condition  [0x0000752529309000]
+   java.lang.Thread.State: RUNNABLE
+	at java.lang.ref.Reference.waitForReferencePendingList(java.base@21.0.13.1/Native Method)
+	at java.lang.ref.Reference.processPendingReferences(java.base@21.0.13.1/Reference.java:246)
+	at java.lang.ref.Reference$ReferenceHandler.run(java.base@21.0.13.1/Reference.java:208)
+
+   Locked ownable synchronizers:
+	- None
+
+"Finalizer" #10 [45] daemon prio=8 os_prio=0 cpu=0.25ms elapsed=4.19s tid=0x00007525441a5cc0 nid=45 in Object.wait()  [0x0000752529209000]
+   java.lang.Thread.State: WAITING (on object monitor)
+	at java.lang.Object.wait0(java.base@21.0.13.1/Native Method)
+	- waiting on <0x00000000ffd025f0> (a java.lang.ref.NativeReferenceQueue$Lock)
+	at java.lang.Object.wait(java.base@21.0.13.1/Object.java:366)
+	at java.lang.Object.wait(java.base@21.0.13.1/Object.java:339)
+	at java.lang.ref.NativeReferenceQueue.await(java.base@21.0.13.1/NativeReferenceQueue.java:48)
+	at java.lang.ref.ReferenceQueue.remove0(java.base@21.0.13.1/ReferenceQueue.java:158)
+	at java.lang.ref.NativeReferenceQueue.remove(java.base@21.0.13.1/NativeReferenceQueue.java:89)
+	- locked <0x00000000ffd025f0> (a java.lang.ref.NativeReferenceQueue$Lock)
+	at java.lang.ref.Finalizer$FinalizerThread.run(java.base@21.0.13.1/Finalizer.java:173)
+
+   Locked ownable synchronizers:
+	- None
+
+"Signal Dispatcher" #11 [46] daemon prio=9 os_prio=0 cpu=0.59ms elapsed=4.19s tid=0x00007525441a76d0 nid=46 waiting on condition  [0x0000000000000000]
+   java.lang.Thread.State: RUNNABLE
+
+   Locked ownable synchronizers:
+	- None
+
+"Service Thread" #12 [47] daemon prio=9 os_prio=0 cpu=0.13ms elapsed=4.19s tid=0x00007525441a8f00 nid=47 runnable  [0x0000000000000000]
+   java.lang.Thread.State: RUNNABLE
+
+   Locked ownable synchronizers:
+	- None
+
+"Monitor Deflation Thread" #13 [48] daemon prio=9 os_prio=0 cpu=0.77ms elapsed=4.19s tid=0x00007525441aa650 nid=48 runnable  [0x0000000000000000]
+   java.lang.Thread.State: RUNNABLE
+
+   Locked ownable synchronizers:
+	- None
+
+"C2 CompilerThread0" #14 [49] daemon prio=9 os_prio=0 cpu=17.32ms elapsed=4.19s tid=0x00007525441ac340 nid=49 waiting on condition  [0x0000000000000000]
+   java.lang.Thread.State: RUNNABLE
+   No compile task
+
+   Locked ownable synchronizers:
+	- None
+
+"C1 CompilerThread0" #16 [50] daemon prio=9 os_prio=0 cpu=18.98ms elapsed=4.19s tid=0x00007525441adc20 nid=50 waiting on condition  [0x0000000000000000]
+   java.lang.Thread.State: RUNNABLE
+   No compile task
+
+   Locked ownable synchronizers:
+	- None
+
+"Notification Thread" #17 [51] daemon prio=9 os_prio=0 cpu=0.13ms elapsed=4.19s tid=0x000075254420d4d0 nid=51 runnable  [0x0000000000000000]
+   java.lang.Thread.State: RUNNABLE
+
+   Locked ownable synchronizers:
+	- None
+
+"Common-Cleaner" #18 [52] daemon prio=8 os_prio=0 cpu=0.39ms elapsed=4.19s tid=0x0000752544211040 nid=52 waiting on condition  [0x0000752528b09000]
+   java.lang.Thread.State: TIMED_WAITING (parking)
+	at jdk.internal.misc.Unsafe.park(java.base@21.0.13.1/Native Method)
+	- parking to wait for  <0x00000000ffd11e98> (a java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject)
+	at java.util.concurrent.locks.LockSupport.parkNanos(java.base@21.0.13.1/LockSupport.java:269)
+	at java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject.await(java.base@21.0.13.1/AbstractQueuedSynchronizer.java:1886)
+	at java.lang.ref.ReferenceQueue.await(java.base@21.0.13.1/ReferenceQueue.java:71)
+	at java.lang.ref.ReferenceQueue.remove0(java.base@21.0.13.1/ReferenceQueue.java:143)
+	at java.lang.ref.ReferenceQueue.remove(java.base@21.0.13.1/ReferenceQueue.java:218)
+	at jdk.internal.ref.CleanerImpl.run(java.base@21.0.13.1/CleanerImpl.java:140)
+	at java.lang.Thread.runWith(java.base@21.0.13.1/Thread.java:1596)
+	at java.lang.Thread.run(java.base@21.0.13.1/Thread.java:1583)
+	at jdk.internal.misc.InnocuousThread.run(java.base@21.0.13.1/InnocuousThread.java:186)
+
+   Locked ownable synchronizers:
+	- None
+
+"http-nio-8080-exec-1" #19 [53] daemon prio=5 os_prio=0 cpu=0.58ms elapsed=4.17s tid=0x0000752544244c20 nid=53 waiting on condition  [0x0000752528a09000]
+   java.lang.Thread.State: WAITING (parking)
+	at jdk.internal.misc.Unsafe.park(java.base@21.0.13.1/Native Method)
+	- parking to wait for  <0x00000000ffd27c28> (a java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject)
+	at java.util.concurrent.locks.LockSupport.park(java.base@21.0.13.1/LockSupport.java:371)
+	at java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionNode.block(java.base@21.0.13.1/AbstractQueuedSynchronizer.java:519)
+	at java.util.concurrent.ForkJoinPool.unmanagedBlock(java.base@21.0.13.1/ForkJoinPool.java:3780)
+	at java.util.concurrent.ForkJoinPool.managedBlock(java.base@21.0.13.1/ForkJoinPool.java:3725)
+	at java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject.await(java.base@21.0.13.1/AbstractQueuedSynchronizer.java:1746)
+	at java.util.concurrent.LinkedBlockingQueue.take(java.base@21.0.13.1/LinkedBlockingQueue.java:435)
+	at java.util.concurrent.ThreadPoolExecutor.getTask(java.base@21.0.13.1/ThreadPoolExecutor.java:1070)
+	at java.util.concurrent.ThreadPoolExecutor.runWorker(java.base@21.0.13.1/ThreadPoolExecutor.java:1130)
+	at java.util.concurrent.ThreadPoolExecutor$Worker.run(java.base@21.0.13.1/ThreadPoolExecutor.java:642)
+	at java.lang.Thread.runWith(java.base@21.0.13.1/Thread.java:1596)
+	at java.lang.Thread.run(java.base@21.0.13.1/Thread.java:1583)
+
+   Locked ownable synchronizers:
+	- None
+
+"http-nio-8080-exec-2" #20 [54] daemon prio=5 os_prio=0 cpu=0.19ms elapsed=4.16s tid=0x0000752544246000 nid=54 waiting on condition  [0x0000752528909000]
+   java.lang.Thread.State: WAITING (parking)
+	at jdk.internal.misc.Unsafe.park(java.base@21.0.13.1/Native Method)
+	- parking to wait for  <0x00000000ffd27c28> (a java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject)
+	at java.util.concurrent.locks.LockSupport.park(java.base@21.0.13.1/LockSupport.java:371)
+	at java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionNode.block(java.base@21.0.13.1/AbstractQueuedSynchronizer.java:519)
+	at java.util.concurrent.ForkJoinPool.unmanagedBlock(java.base@21.0.13.1/ForkJoinPool.java:3780)
+	at java.util.concurrent.ForkJoinPool.managedBlock(java.base@21.0.13.1/ForkJoinPool.java:3725)
+	at java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject.await(java.base@21.0.13.1/AbstractQueuedSynchronizer.java:1746)
+	at java.util.concurrent.LinkedBlockingQueue.take(java.base@21.0.13.1/LinkedBlockingQueue.java:435)
+	at java.util.concurrent.ThreadPoolExecutor.getTask(java.base@21.0.13.1/ThreadPoolExecutor.java:1070)
+	at java.util.concurrent.ThreadPoolExecutor.runWorker(java.base@21.0.13.1/ThreadPoolExecutor.java:1130)
+	at java.util.concurrent.ThreadPoolExecutor$Worker.run(java.base@21.0.13.1/ThreadPoolExecutor.java:642)
+	at java.lang.Thread.runWith(java.base@21.0.13.1/Thread.java:1596)
+	at java.lang.Thread.run(java.base@21.0.13.1/Thread.java:1583)
+
+   Locked ownable synchronizers:
+	- None
+
+"http-nio-8080-exec-3" #21 [55] daemon prio=5 os_prio=0 cpu=0.26ms elapsed=4.16s tid=0x0000752544247300 nid=55 waiting on condition  [0x0000752528809000]
+   java.lang.Thread.State: WAITING (parking)
+	at jdk.internal.misc.Unsafe.park(java.base@21.0.13.1/Native Method)
+	- parking to wait for  <0x00000000ffd27c28> (a java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject)
+	at java.util.concurrent.locks.LockSupport.park(java.base@21.0.13.1/LockSupport.java:371)
+	at java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionNode.block(java.base@21.0.13.1/AbstractQueuedSynchronizer.java:519)
+	at java.util.concurrent.ForkJoinPool.unmanagedBlock(java.base@21.0.13.1/ForkJoinPool.java:3780)
+	at java.util.concurrent.ForkJoinPool.managedBlock(java.base@21.0.13.1/ForkJoinPool.java:3725)
+	at java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject.await(java.base@21.0.13.1/AbstractQueuedSynchronizer.java:1746)
+	at java.util.concurrent.LinkedBlockingQueue.take(java.base@21.0.13.1/LinkedBlockingQueue.java:435)
+	at java.util.concurrent.ThreadPoolExecutor.getTask(java.base@21.0.13.1/ThreadPoolExecutor.java:1070)
+	at java.util.concurrent.ThreadPoolExecutor.runWorker(java.base@21.0.13.1/ThreadPoolExecutor.java:1130)
+	at java.util.concurrent.ThreadPoolExecutor$Worker.run(java.base@21.0.13.1/ThreadPoolExecutor.java:642)
+	at java.lang.Thread.runWith(java.base@21.0.13.1/Thread.java:1596)
+	at java.lang.Thread.run(java.base@21.0.13.1/Thread.java:1583)
+
+   Locked ownable synchronizers:
+	- None
+
+"http-nio-8080-exec-4" #22 [56] daemon prio=5 os_prio=0 cpu=0.24ms elapsed=4.16s tid=0x000075254424beb0 nid=56 waiting on condition  [0x0000752528709000]
+   java.lang.Thread.State: WAITING (parking)
+	at jdk.internal.misc.Unsafe.park(java.base@21.0.13.1/Native Method)
+	- parking to wait for  <0x00000000ffd27c28> (a java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject)
+	at java.util.concurrent.locks.LockSupport.park(java.base@21.0.13.1/LockSupport.java:371)
+	at java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionNode.block(java.base@21.0.13.1/AbstractQueuedSynchronizer.java:519)
+	at java.util.concurrent.ForkJoinPool.unmanagedBlock(java.base@21.0.13.1/ForkJoinPool.java:3780)
+	at java.util.concurrent.ForkJoinPool.managedBlock(java.base@21.0.13.1/ForkJoinPool.java:3725)
+	at java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject.await(java.base@21.0.13.1/AbstractQueuedSynchronizer.java:1746)
+	at java.util.concurrent.LinkedBlockingQueue.take(java.base@21.0.13.1/LinkedBlockingQueue.java:435)
+	at java.util.concurrent.ThreadPoolExecutor.getTask(java.base@21.0.13.1/ThreadPoolExecutor.java:1070)
+	at java.util.concurrent.ThreadPoolExecutor.runWorker(java.base@21.0.13.1/ThreadPoolExecutor.java:1130)
+	at java.util.concurrent.ThreadPoolExecutor$Worker.run(java.base@21.0.13.1/ThreadPoolExecutor.java:642)
+	at java.lang.Thread.runWith(java.base@21.0.13.1/Thread.java:1596)
+	at java.lang.Thread.run(java.base@21.0.13.1/Thread.java:1583)
+
+   Locked ownable synchronizers:
+	- None
+
+"http-nio-8080-exec-5" #23 [57] daemon prio=5 os_prio=0 cpu=0.30ms elapsed=4.16s tid=0x000075254424d4e0 nid=57 waiting on condition  [0x0000752528609000]
+   java.lang.Thread.State: WAITING (parking)
+	at jdk.internal.misc.Unsafe.park(java.base@21.0.13.1/Native Method)
+	- parking to wait for  <0x00000000ffd27c28> (a java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject)
+	at java.util.concurrent.locks.LockSupport.park(java.base@21.0.13.1/LockSupport.java:371)
+	at java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionNode.block(java.base@21.0.13.1/AbstractQueuedSynchronizer.java:519)
+	at java.util.concurrent.ForkJoinPool.unmanagedBlock(java.base@21.0.13.1/ForkJoinPool.java:3780)
+	at java.util.concurrent.ForkJoinPool.managedBlock(java.base@21.0.13.1/ForkJoinPool.java:3725)
+	at java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject.await(java.base@21.0.13.1/AbstractQueuedSynchronizer.java:1746)
+	at java.util.concurrent.LinkedBlockingQueue.take(java.base@21.0.13.1/LinkedBlockingQueue.java:435)
+	at java.util.concurrent.ThreadPoolExecutor.getTask(java.base@21.0.13.1/ThreadPoolExecutor.java:1070)
+	at java.util.concurrent.ThreadPoolExecutor.runWorker(java.base@21.0.13.1/ThreadPoolExecutor.java:1130)
+	at java.util.concurrent.ThreadPoolExecutor$Worker.run(java.base@21.0.13.1/ThreadPoolExecutor.java:642)
+	at java.lang.Thread.runWith(java.base@21.0.13.1/Thread.java:1596)
+	at java.lang.Thread.run(java.base@21.0.13.1/Thread.java:1583)
+
+   Locked ownable synchronizers:
+	- None
+
+"http-nio-8080-exec-6" #24 [58] daemon prio=5 os_prio=0 cpu=0.17ms elapsed=4.16s tid=0x000075254424ec00 nid=58 waiting on condition  [0x0000752528509000]
+   java.lang.Thread.State: WAITING (parking)
+	at jdk.internal.misc.Unsafe.park(java.base@21.0.13.1/Native Method)
+	- parking to wait for  <0x00000000ffd27c28> (a java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject)
+	at java.util.concurrent.locks.LockSupport.park(java.base@21.0.13.1/LockSupport.java:371)
+	at java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionNode.block(java.base@21.0.13.1/AbstractQueuedSynchronizer.java:519)
+	at java.util.concurrent.ForkJoinPool.unmanagedBlock(java.base@21.0.13.1/ForkJoinPool.java:3780)
+	at java.util.concurrent.ForkJoinPool.managedBlock(java.base@21.0.13.1/ForkJoinPool.java:3725)
+	at java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject.await(java.base@21.0.13.1/AbstractQueuedSynchronizer.java:1746)
+	at java.util.concurrent.LinkedBlockingQueue.take(java.base@21.0.13.1/LinkedBlockingQueue.java:435)
+	at java.util.concurrent.ThreadPoolExecutor.getTask(java.base@21.0.13.1/ThreadPoolExecutor.java:1070)
+	at java.util.concurrent.ThreadPoolExecutor.runWorker(java.base@21.0.13.1/ThreadPoolExecutor.java:1130)
+	at java.util.concurrent.ThreadPoolExecutor$Worker.run(java.base@21.0.13.1/ThreadPoolExecutor.java:642)
+	at java.lang.Thread.runWith(java.base@21.0.13.1/Thread.java:1596)
+	at java.lang.Thread.run(java.base@21.0.13.1/Thread.java:1583)
+
+   Locked ownable synchronizers:
+	- None
+
+"http-nio-8080-exec-7" #25 [59] daemon prio=5 os_prio=0 cpu=0.16ms elapsed=4.16s tid=0x000075254424ffb0 nid=59 waiting on condition  [0x0000752528409000]
+   java.lang.Thread.State: WAITING (parking)
+	at jdk.internal.misc.Unsafe.park(java.base@21.0.13.1/Native Method)
+	- parking to wait for  <0x00000000ffd27c28> (a java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject)
+	at java.util.concurrent.locks.LockSupport.park(java.base@21.0.13.1/LockSupport.java:371)
+	at java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionNode.block(java.base@21.0.13.1/AbstractQueuedSynchronizer.java:519)
+	at java.util.concurrent.ForkJoinPool.unmanagedBlock(java.base@21.0.13.1/ForkJoinPool.java:3780)
+	at java.util.concurrent.ForkJoinPool.managedBlock(java.base@21.0.13.1/ForkJoinPool.java:3725)
+	at java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject.await(java.base@21.0.13.1/AbstractQueuedSynchronizer.java:1746)
+	at java.util.concurrent.LinkedBlockingQueue.take(java.base@21.0.13.1/LinkedBlockingQueue.java:435)
+	at java.util.concurrent.ThreadPoolExecutor.getTask(java.base@21.0.13.1/ThreadPoolExecutor.java:1070)
+	at java.util.concurrent.ThreadPoolExecutor.runWorker(java.base@21.0.13.1/ThreadPoolExecutor.java:1130)
+	at java.util.concurrent.ThreadPoolExecutor$Worker.run(java.base@21.0.13.1/ThreadPoolExecutor.java:642)
+	at java.lang.Thread.runWith(java.base@21.0.13.1/Thread.java:1596)
+	at java.lang.Thread.run(java.base@21.0.13.1/Thread.java:1583)
+
+   Locked ownable synchronizers:
+	- None
+
+"http-nio-8080-exec-8" #26 [60] daemon prio=5 os_prio=0 cpu=0.15ms elapsed=4.16s tid=0x0000752544251a10 nid=60 waiting on condition  [0x0000752528309000]
+   java.lang.Thread.State: WAITING (parking)
+	at jdk.internal.misc.Unsafe.park(java.base@21.0.13.1/Native Method)
+	- parking to wait for  <0x00000000ffd27c28> (a java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject)
+	at java.util.concurrent.locks.LockSupport.park(java.base@21.0.13.1/LockSupport.java:371)
+	at java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionNode.block(java.base@21.0.13.1/AbstractQueuedSynchronizer.java:519)
+	at java.util.concurrent.ForkJoinPool.unmanagedBlock(java.base@21.0.13.1/ForkJoinPool.java:3780)
+	at java.util.concurrent.ForkJoinPool.managedBlock(java.base@21.0.13.1/ForkJoinPool.java:3725)
+	at java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject.await(java.base@21.0.13.1/AbstractQueuedSynchronizer.java:1746)
+	at java.util.concurrent.LinkedBlockingQueue.take(java.base@21.0.13.1/LinkedBlockingQueue.java:435)
+	at java.util.concurrent.ThreadPoolExecutor.getTask(java.base@21.0.13.1/ThreadPoolExecutor.java:1070)
+	at java.util.concurrent.ThreadPoolExecutor.runWorker(java.base@21.0.13.1/ThreadPoolExecutor.java:1130)
+	at java.util.concurrent.ThreadPoolExecutor$Worker.run(java.base@21.0.13.1/ThreadPoolExecutor.java:642)
+	at java.lang.Thread.runWith(java.base@21.0.13.1/Thread.java:1596)
+	at java.lang.Thread.run(java.base@21.0.13.1/Thread.java:1583)
+
+   Locked ownable synchronizers:
+	- None
+
+"http-nio-8080-exec-9" #27 [61] daemon prio=5 os_prio=0 cpu=0.17ms elapsed=4.16s tid=0x00007525442531e0 nid=61 waiting on condition  [0x0000752528209000]
+   java.lang.Thread.State: WAITING (parking)
+	at jdk.internal.misc.Unsafe.park(java.base@21.0.13.1/Native Method)
+	- parking to wait for  <0x00000000ffd27c28> (a java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject)
+	at java.util.concurrent.locks.LockSupport.park(java.base@21.0.13.1/LockSupport.java:371)
+	at java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionNode.block(java.base@21.0.13.1/AbstractQueuedSynchronizer.java:519)
+	at java.util.concurrent.ForkJoinPool.unmanagedBlock(java.base@21.0.13.1/ForkJoinPool.java:3780)
+	at java.util.concurrent.ForkJoinPool.managedBlock(java.base@21.0.13.1/ForkJoinPool.java:3725)
+	at java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject.await(java.base@21.0.13.1/AbstractQueuedSynchronizer.java:1746)
+	at java.util.concurrent.LinkedBlockingQueue.take(java.base@21.0.13.1/LinkedBlockingQueue.java:435)
+	at java.util.concurrent.ThreadPoolExecutor.getTask(java.base@21.0.13.1/ThreadPoolExecutor.java:1070)
+	at java.util.concurrent.ThreadPoolExecutor.runWorker(java.base@21.0.13.1/ThreadPoolExecutor.java:1130)
+	at java.util.concurrent.ThreadPoolExecutor$Worker.run(java.base@21.0.13.1/ThreadPoolExecutor.java:642)
+	at java.lang.Thread.runWith(java.base@21.0.13.1/Thread.java:1596)
+	at java.lang.Thread.run(java.base@21.0.13.1/Thread.java:1583)
+
+   Locked ownable synchronizers:
+	- None
+
+"http-nio-8080-exec-10" #28 [62] daemon prio=5 os_prio=0 cpu=0.20ms elapsed=4.16s tid=0x00007525442545a0 nid=62 waiting on condition  [0x0000752528109000]
+   java.lang.Thread.State: WAITING (parking)
+	at jdk.internal.misc.Unsafe.park(java.base@21.0.13.1/Native Method)
+	- parking to wait for  <0x00000000ffd27c28> (a java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject)
+	at java.util.concurrent.locks.LockSupport.park(java.base@21.0.13.1/LockSupport.java:371)
+	at java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionNode.block(java.base@21.0.13.1/AbstractQueuedSynchronizer.java:519)
+	at java.util.concurrent.ForkJoinPool.unmanagedBlock(java.base@21.0.13.1/ForkJoinPool.java:3780)
+	at java.util.concurrent.ForkJoinPool.managedBlock(java.base@21.0.13.1/ForkJoinPool.java:3725)
+	at java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject.await(java.base@21.0.13.1/AbstractQueuedSynchronizer.java:1746)
+	at java.util.concurrent.LinkedBlockingQueue.take(java.base@21.0.13.1/LinkedBlockingQueue.java:435)
+	at java.util.concurrent.ThreadPoolExecutor.getTask(java.base@21.0.13.1/ThreadPoolExecutor.java:1070)
+	at java.util.concurrent.ThreadPoolExecutor.runWorker(java.base@21.0.13.1/ThreadPoolExecutor.java:1130)
+	at java.util.concurrent.ThreadPoolExecutor$Worker.run(java.base@21.0.13.1/ThreadPoolExecutor.java:642)
+	at java.lang.Thread.runWith(java.base@21.0.13.1/Thread.java:1596)
+	at java.lang.Thread.run(java.base@21.0.13.1/Thread.java:1583)
+
+   Locked ownable synchronizers:
+	- None
+
+"http-nio-8080-exec-11" #29 [63] daemon prio=5 os_prio=0 cpu=0.15ms elapsed=4.16s tid=0x0000752544255d80 nid=63 waiting on condition  [0x00007524caffe000]
+   java.lang.Thread.State: WAITING (parking)
+	at jdk.internal.misc.Unsafe.park(java.base@21.0.13.1/Native Method)
+	- parking to wait for  <0x00000000ffd27c28> (a java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject)
+	at java.util.concurrent.locks.LockSupport.park(java.base@21.0.13.1/LockSupport.java:371)
+	at java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionNode.block(java.base@21.0.13.1/AbstractQueuedSynchronizer.java:519)
+	at java.util.concurrent.ForkJoinPool.unmanagedBlock(java.base@21.0.13.1/ForkJoinPool.java:3780)
+	at java.util.concurrent.ForkJoinPool.managedBlock(java.base@21.0.13.1/ForkJoinPool.java:3725)
+	at java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject.await(java.base@21.0.13.1/AbstractQueuedSynchronizer.java:1746)
+	at java.util.concurrent.LinkedBlockingQueue.take(java.base@21.0.13.1/LinkedBlockingQueue.java:435)
+	at java.util.concurrent.ThreadPoolExecutor.getTask(java.base@21.0.13.1/ThreadPoolExecutor.java:1070)
+	at java.util.concurrent.ThreadPoolExecutor.runWorker(java.base@21.0.13.1/ThreadPoolExecutor.java:1130)
+	at java.util.concurrent.ThreadPoolExecutor$Worker.run(java.base@21.0.13.1/ThreadPoolExecutor.java:642)
+	at java.lang.Thread.runWith(java.base@21.0.13.1/Thread.java:1596)
+	at java.lang.Thread.run(java.base@21.0.13.1/Thread.java:1583)
+
+   Locked ownable synchronizers:
+	- None
+
+"http-nio-8080-exec-12" #30 [64] daemon prio=5 os_prio=0 cpu=0.20ms elapsed=4.16s tid=0x0000752544257150 nid=64 waiting on condition  [0x00007524caefe000]
+   java.lang.Thread.State: WAITING (parking)
+	at jdk.internal.misc.Unsafe.park(java.base@21.0.13.1/Native Method)
+	- parking to wait for  <0x00000000ffd27c28> (a java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject)
+	at java.util.concurrent.locks.LockSupport.park(java.base@21.0.13.1/LockSupport.java:371)
+	at java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionNode.block(java.base@21.0.13.1/AbstractQueuedSynchronizer.java:519)
+	at java.util.concurrent.ForkJoinPool.unmanagedBlock(java.base@21.0.13.1/ForkJoinPool.java:3780)
+	at java.util.concurrent.ForkJoinPool.managedBlock(java.base@21.0.13.1/ForkJoinPool.java:3725)
+	at java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject.await(java.base@21.0.13.1/AbstractQueuedSynchronizer.java:1746)
+	at java.util.concurrent.LinkedBlockingQueue.take(java.base@21.0.13.1/LinkedBlockingQueue.java:435)
+	at java.util.concurrent.ThreadPoolExecutor.getTask(java.base@21.0.13.1/ThreadPoolExecutor.java:1070)
+	at java.util.concurrent.ThreadPoolExecutor.runWorker(java.base@21.0.13.1/ThreadPoolExecutor.java:1130)
+	at java.util.concurrent.ThreadPoolExecutor$Worker.run(java.base@21.0.13.1/ThreadPoolExecutor.java:642)
+	at java.lang.Thread.runWith(java.base@21.0.13.1/Thread.java:1596)
+	at java.lang.Thread.run(java.base@21.0.13.1/Thread.java:1583)
+
+   Locked ownable synchronizers:
+	- None
+
+"notification-sender-1" #31 [65] daemon prio=5 os_prio=0 cpu=0.56ms elapsed=4.15s tid=0x000075254425e610 nid=65 waiting on condition  [0x00007524cadfe000]
+   java.lang.Thread.State: TIMED_WAITING (sleeping)
+	at java.lang.Thread.sleep0(java.base@21.0.13.1/Native Method)
+	at java.lang.Thread.sleep(java.base@21.0.13.1/Thread.java:509)
+	at com.exemple.order.OrderService.pause(OrderService.java:44)
+	at com.exemple.notify.NotificationSender.deliver(NotificationSender.java:18)
+	at com.exemple.notify.NotificationSender.lambda$sendAsync$0(NotificationSender.java:12)
+	at com.exemple.notify.NotificationSender$$Lambda/0x00007524d0003a08.run(Unknown Source)
+	at java.lang.Thread.runWith(java.base@21.0.13.1/Thread.java:1596)
+	at java.lang.Thread.run(java.base@21.0.13.1/Thread.java:1583)
+
+   Locked ownable synchronizers:
+	- None
+
+"notification-sender-2" #32 [66] daemon prio=5 os_prio=0 cpu=0.21ms elapsed=4.15s tid=0x000075254425f8f0 nid=66 waiting on condition  [0x00007524cacfe000]
+   java.lang.Thread.State: TIMED_WAITING (sleeping)
+	at java.lang.Thread.sleep0(java.base@21.0.13.1/Native Method)
+	at java.lang.Thread.sleep(java.base@21.0.13.1/Thread.java:509)
+	at com.exemple.order.OrderService.pause(OrderService.java:44)
+	at com.exemple.notify.NotificationSender.deliver(NotificationSender.java:18)
+	at com.exemple.notify.NotificationSender.lambda$sendAsync$0(NotificationSender.java:12)
+	at com.exemple.notify.NotificationSender$$Lambda/0x00007524d0003a08.run(Unknown Source)
+	at java.lang.Thread.runWith(java.base@21.0.13.1/Thread.java:1596)
+	at java.lang.Thread.run(java.base@21.0.13.1/Thread.java:1583)
+
+   Locked ownable synchronizers:
+	- None
+
+"notification-sender-3" #33 [67] daemon prio=5 os_prio=0 cpu=0.13ms elapsed=4.15s tid=0x0000752544260ce0 nid=67 waiting on condition  [0x00007524cabfe000]
+   java.lang.Thread.State: TIMED_WAITING (sleeping)
+	at java.lang.Thread.sleep0(java.base@21.0.13.1/Native Method)
+	at java.lang.Thread.sleep(java.base@21.0.13.1/Thread.java:509)
+	at com.exemple.order.OrderService.pause(OrderService.java:44)
+	at com.exemple.notify.NotificationSender.deliver(NotificationSender.java:18)
+	at com.exemple.notify.NotificationSender.lambda$sendAsync$0(NotificationSender.java:12)
+	at com.exemple.notify.NotificationSender$$Lambda/0x00007524d0003a08.run(Unknown Source)
+	at java.lang.Thread.runWith(java.base@21.0.13.1/Thread.java:1596)
+	at java.lang.Thread.run(java.base@21.0.13.1/Thread.java:1583)
+
+   Locked ownable synchronizers:
+	- None
+
+"notification-sender-4" #34 [68] daemon prio=5 os_prio=0 cpu=0.25ms elapsed=4.15s tid=0x00007525442620d0 nid=68 waiting on condition  [0x00007524caafe000]
+   java.lang.Thread.State: TIMED_WAITING (sleeping)
+	at java.lang.Thread.sleep0(java.base@21.0.13.1/Native Method)
+	at java.lang.Thread.sleep(java.base@21.0.13.1/Thread.java:509)
+	at com.exemple.order.OrderService.pause(OrderService.java:44)
+	at com.exemple.notify.NotificationSender.deliver(NotificationSender.java:18)
+	at com.exemple.notify.NotificationSender.lambda$sendAsync$0(NotificationSender.java:12)
+	at com.exemple.notify.NotificationSender$$Lambda/0x00007524d0003a08.run(Unknown Source)
+	at java.lang.Thread.runWith(java.base@21.0.13.1/Thread.java:1596)
+	at java.lang.Thread.run(java.base@21.0.13.1/Thread.java:1583)
+
+   Locked ownable synchronizers:
+	- None
+
+"notification-sender-5" #35 [69] daemon prio=5 os_prio=0 cpu=0.24ms elapsed=4.15s tid=0x00007525442633e0 nid=69 waiting on condition  [0x00007524ca9fe000]
+   java.lang.Thread.State: TIMED_WAITING (sleeping)
+	at java.lang.Thread.sleep0(java.base@21.0.13.1/Native Method)
+	at java.lang.Thread.sleep(java.base@21.0.13.1/Thread.java:509)
+	at com.exemple.order.OrderService.pause(OrderService.java:44)
+	at com.exemple.notify.NotificationSender.deliver(NotificationSender.java:18)
+	at com.exemple.notify.NotificationSender.lambda$sendAsync$0(NotificationSender.java:12)
+	at com.exemple.notify.NotificationSender$$Lambda/0x00007524d0003a08.run(Unknown Source)
+	at java.lang.Thread.runWith(java.base@21.0.13.1/Thread.java:1596)
+	at java.lang.Thread.run(java.base@21.0.13.1/Thread.java:1583)
+
+   Locked ownable synchronizers:
+	- None
+
+"notification-sender-6" #36 [70] daemon prio=5 os_prio=0 cpu=0.22ms elapsed=4.15s tid=0x00007525442646f0 nid=70 waiting on condition  [0x00007524ca8fe000]
+   java.lang.Thread.State: TIMED_WAITING (sleeping)
+	at java.lang.Thread.sleep0(java.base@21.0.13.1/Native Method)
+	at java.lang.Thread.sleep(java.base@21.0.13.1/Thread.java:509)
+	at com.exemple.order.OrderService.pause(OrderService.java:44)
+	at com.exemple.notify.NotificationSender.deliver(NotificationSender.java:18)
+	at com.exemple.notify.NotificationSender.lambda$sendAsync$0(NotificationSender.java:12)
+	at com.exemple.notify.NotificationSender$$Lambda/0x00007524d0003a08.run(Unknown Source)
+	at java.lang.Thread.runWith(java.base@21.0.13.1/Thread.java:1596)
+	at java.lang.Thread.run(java.base@21.0.13.1/Thread.java:1583)
+
+   Locked ownable synchronizers:
+	- None
+
+"notification-sender-7" #37 [71] daemon prio=5 os_prio=0 cpu=0.22ms elapsed=4.15s tid=0x0000752544265b00 nid=71 waiting on condition  [0x00007524ca7fe000]
+   java.lang.Thread.State: TIMED_WAITING (sleeping)
+	at java.lang.Thread.sleep0(java.base@21.0.13.1/Native Method)
+	at java.lang.Thread.sleep(java.base@21.0.13.1/Thread.java:509)
+	at com.exemple.order.OrderService.pause(OrderService.java:44)
+	at com.exemple.notify.NotificationSender.deliver(NotificationSender.java:18)
+	at com.exemple.notify.NotificationSender.lambda$sendAsync$0(NotificationSender.java:12)
+	at com.exemple.notify.NotificationSender$$Lambda/0x00007524d0003a08.run(Unknown Source)
+	at java.lang.Thread.runWith(java.base@21.0.13.1/Thread.java:1596)
+	at java.lang.Thread.run(java.base@21.0.13.1/Thread.java:1583)
+
+   Locked ownable synchronizers:
+	- None
+
+"notification-sender-8" #38 [72] daemon prio=5 os_prio=0 cpu=0.26ms elapsed=4.15s tid=0x0000752544266f10 nid=72 waiting on condition  [0x00007524ca6fe000]
+   java.lang.Thread.State: TIMED_WAITING (sleeping)
+	at java.lang.Thread.sleep0(java.base@21.0.13.1/Native Method)
+	at java.lang.Thread.sleep(java.base@21.0.13.1/Thread.java:509)
+	at com.exemple.order.OrderService.pause(OrderService.java:44)
+	at com.exemple.notify.NotificationSender.deliver(NotificationSender.java:18)
+	at com.exemple.notify.NotificationSender.lambda$sendAsync$0(NotificationSender.java:12)
+	at com.exemple.notify.NotificationSender$$Lambda/0x00007524d0003a08.run(Unknown Source)
+	at java.lang.Thread.runWith(java.base@21.0.13.1/Thread.java:1596)
+	at java.lang.Thread.run(java.base@21.0.13.1/Thread.java:1583)
+
+   Locked ownable synchronizers:
+	- None
+
+"notification-sender-9" #39 [73] daemon prio=5 os_prio=0 cpu=0.25ms elapsed=4.15s tid=0x0000752544268100 nid=73 waiting on condition  [0x00007524ca5fe000]
+   java.lang.Thread.State: TIMED_WAITING (sleeping)
+	at java.lang.Thread.sleep0(java.base@21.0.13.1/Native Method)
+	at java.lang.Thread.sleep(java.base@21.0.13.1/Thread.java:509)
+	at com.exemple.order.OrderService.pause(OrderService.java:44)
+	at com.exemple.notify.NotificationSender.deliver(NotificationSender.java:18)
+	at com.exemple.notify.NotificationSender.lambda$sendAsync$0(NotificationSender.java:12)
+	at com.exemple.notify.NotificationSender$$Lambda/0x00007524d0003a08.run(Unknown Source)
+	at java.lang.Thread.runWith(java.base@21.0.13.1/Thread.java:1596)
+	at java.lang.Thread.run(java.base@21.0.13.1/Thread.java:1583)
+
+   Locked ownable synchronizers:
+	- None
+
+"notification-sender-10" #40 [74] daemon prio=5 os_prio=0 cpu=0.14ms elapsed=4.15s tid=0x0000752544269700 nid=74 waiting on condition  [0x00007524ca4fe000]
+   java.lang.Thread.State: TIMED_WAITING (sleeping)
+	at java.lang.Thread.sleep0(java.base@21.0.13.1/Native Method)
+	at java.lang.Thread.sleep(java.base@21.0.13.1/Thread.java:509)
+	at com.exemple.order.OrderService.pause(OrderService.java:44)
+	at com.exemple.notify.NotificationSender.deliver(NotificationSender.java:18)
+	at com.exemple.notify.NotificationSender.lambda$sendAsync$0(NotificationSender.java:12)
+	at com.exemple.notify.NotificationSender$$Lambda/0x00007524d0003a08.run(Unknown Source)
+	at java.lang.Thread.runWith(java.base@21.0.13.1/Thread.java:1596)
+	at java.lang.Thread.run(java.base@21.0.13.1/Thread.java:1583)
+
+   Locked ownable synchronizers:
+	- None
+
+"notification-sender-11" #41 [75] daemon prio=5 os_prio=0 cpu=0.22ms elapsed=4.15s tid=0x000075254426af40 nid=75 waiting on condition  [0x00007524ca3fe000]
+   java.lang.Thread.State: TIMED_WAITING (sleeping)
+	at java.lang.Thread.sleep0(java.base@21.0.13.1/Native Method)
+	at java.lang.Thread.sleep(java.base@21.0.13.1/Thread.java:509)
+	at com.exemple.order.OrderService.pause(OrderService.java:44)
+	at com.exemple.notify.NotificationSender.deliver(NotificationSender.java:18)
+	at com.exemple.notify.NotificationSender.lambda$sendAsync$0(NotificationSender.java:12)
+	at com.exemple.notify.NotificationSender$$Lambda/0x00007524d0003a08.run(Unknown Source)
+	at java.lang.Thread.runWith(java.base@21.0.13.1/Thread.java:1596)
+	at java.lang.Thread.run(java.base@21.0.13.1/Thread.java:1583)
+
+   Locked ownable synchronizers:
+	- None
+
+"notification-sender-12" #42 [76] daemon prio=5 os_prio=0 cpu=0.23ms elapsed=4.15s tid=0x000075254426c610 nid=76 waiting on condition  [0x00007524ca2fe000]
+   java.lang.Thread.State: TIMED_WAITING (sleeping)
+	at java.lang.Thread.sleep0(java.base@21.0.13.1/Native Method)
+	at java.lang.Thread.sleep(java.base@21.0.13.1/Thread.java:509)
+	at com.exemple.order.OrderService.pause(OrderService.java:44)
+	at com.exemple.notify.NotificationSender.deliver(NotificationSender.java:18)
+	at com.exemple.notify.NotificationSender.lambda$sendAsync$0(NotificationSender.java:12)
+	at com.exemple.notify.NotificationSender$$Lambda/0x00007524d0003a08.run(Unknown Source)
+	at java.lang.Thread.runWith(java.base@21.0.13.1/Thread.java:1596)
+	at java.lang.Thread.run(java.base@21.0.13.1/Thread.java:1583)
+
+   Locked ownable synchronizers:
+	- None
+
+"notification-sender-13" #43 [77] daemon prio=5 os_prio=0 cpu=0.18ms elapsed=4.15s tid=0x000075254426de60 nid=77 waiting on condition  [0x00007524ca1fe000]
+   java.lang.Thread.State: TIMED_WAITING (sleeping)
+	at java.lang.Thread.sleep0(java.base@21.0.13.1/Native Method)
+	at java.lang.Thread.sleep(java.base@21.0.13.1/Thread.java:509)
+	at com.exemple.order.OrderService.pause(OrderService.java:44)
+	at com.exemple.notify.NotificationSender.deliver(NotificationSender.java:18)
+	at com.exemple.notify.NotificationSender.lambda$sendAsync$0(NotificationSender.java:12)
+	at com.exemple.notify.NotificationSender$$Lambda/0x00007524d0003a08.run(Unknown Source)
+	at java.lang.Thread.runWith(java.base@21.0.13.1/Thread.java:1596)
+	at java.lang.Thread.run(java.base@21.0.13.1/Thread.java:1583)
+
+   Locked ownable synchronizers:
+	- None
+
+"notification-sender-14" #44 [78] daemon prio=5 os_prio=0 cpu=0.21ms elapsed=4.15s tid=0x000075254426f6b0 nid=78 waiting on condition  [0x00007524ca0fe000]
+   java.lang.Thread.State: TIMED_WAITING (sleeping)
+	at java.lang.Thread.sleep0(java.base@21.0.13.1/Native Method)
+	at java.lang.Thread.sleep(java.base@21.0.13.1/Thread.java:509)
+	at com.exemple.order.OrderService.pause(OrderService.java:44)
+	at com.exemple.notify.NotificationSender.deliver(NotificationSender.java:18)
+	at com.exemple.notify.NotificationSender.lambda$sendAsync$0(NotificationSender.java:12)
+	at com.exemple.notify.NotificationSender$$Lambda/0x00007524d0003a08.run(Unknown Source)
+	at java.lang.Thread.runWith(java.base@21.0.13.1/Thread.java:1596)
+	at java.lang.Thread.run(java.base@21.0.13.1/Thread.java:1583)
+
+   Locked ownable synchronizers:
+	- None
+
+"notification-sender-15" #45 [79] daemon prio=5 os_prio=0 cpu=0.16ms elapsed=4.15s tid=0x0000752544270dd0 nid=79 waiting on condition  [0x00007524c9ffe000]
+   java.lang.Thread.State: TIMED_WAITING (sleeping)
+	at java.lang.Thread.sleep0(java.base@21.0.13.1/Native Method)
+	at java.lang.Thread.sleep(java.base@21.0.13.1/Thread.java:509)
+	at com.exemple.order.OrderService.pause(OrderService.java:44)
+	at com.exemple.notify.NotificationSender.deliver(NotificationSender.java:18)
+	at com.exemple.notify.NotificationSender.lambda$sendAsync$0(NotificationSender.java:12)
+	at com.exemple.notify.NotificationSender$$Lambda/0x00007524d0003a08.run(Unknown Source)
+	at java.lang.Thread.runWith(java.base@21.0.13.1/Thread.java:1596)
+	at java.lang.Thread.run(java.base@21.0.13.1/Thread.java:1583)
+
+   Locked ownable synchronizers:
+	- None
+
+"notification-sender-16" #46 [80] daemon prio=5 os_prio=0 cpu=0.15ms elapsed=4.15s tid=0x00007525442724f0 nid=80 waiting on condition  [0x00007524c9efe000]
+   java.lang.Thread.State: TIMED_WAITING (sleeping)
+	at java.lang.Thread.sleep0(java.base@21.0.13.1/Native Method)
+	at java.lang.Thread.sleep(java.base@21.0.13.1/Thread.java:509)
+	at com.exemple.order.OrderService.pause(OrderService.java:44)
+	at com.exemple.notify.NotificationSender.deliver(NotificationSender.java:18)
+	at com.exemple.notify.NotificationSender.lambda$sendAsync$0(NotificationSender.java:12)
+	at com.exemple.notify.NotificationSender$$Lambda/0x00007524d0003a08.run(Unknown Source)
+	at java.lang.Thread.runWith(java.base@21.0.13.1/Thread.java:1596)
+	at java.lang.Thread.run(java.base@21.0.13.1/Thread.java:1583)
+
+   Locked ownable synchronizers:
+	- None
+
+"notification-sender-17" #47 [81] daemon prio=5 os_prio=0 cpu=0.18ms elapsed=4.15s tid=0x0000752544273c00 nid=81 waiting on condition  [0x00007524c9dfe000]
+   java.lang.Thread.State: TIMED_WAITING (sleeping)
+	at java.lang.Thread.sleep0(java.base@21.0.13.1/Native Method)
+	at java.lang.Thread.sleep(java.base@21.0.13.1/Thread.java:509)
+	at com.exemple.order.OrderService.pause(OrderService.java:44)
+	at com.exemple.notify.NotificationSender.deliver(NotificationSender.java:18)
+	at com.exemple.notify.NotificationSender.lambda$sendAsync$0(NotificationSender.java:12)
+	at com.exemple.notify.NotificationSender$$Lambda/0x00007524d0003a08.run(Unknown Source)
+	at java.lang.Thread.runWith(java.base@21.0.13.1/Thread.java:1596)
+	at java.lang.Thread.run(java.base@21.0.13.1/Thread.java:1583)
+
+   Locked ownable synchronizers:
+	- None
+
+"notification-sender-18" #48 [82] daemon prio=5 os_prio=0 cpu=0.15ms elapsed=4.15s tid=0x0000752544275470 nid=82 waiting on condition  [0x00007524c9cfe000]
+   java.lang.Thread.State: TIMED_WAITING (sleeping)
+	at java.lang.Thread.sleep0(java.base@21.0.13.1/Native Method)
+	at java.lang.Thread.sleep(java.base@21.0.13.1/Thread.java:509)
+	at com.exemple.order.OrderService.pause(OrderService.java:44)
+	at com.exemple.notify.NotificationSender.deliver(NotificationSender.java:18)
+	at com.exemple.notify.NotificationSender.lambda$sendAsync$0(NotificationSender.java:12)
+	at com.exemple.notify.NotificationSender$$Lambda/0x00007524d0003a08.run(Unknown Source)
+	at java.lang.Thread.runWith(java.base@21.0.13.1/Thread.java:1596)
+	at java.lang.Thread.run(java.base@21.0.13.1/Thread.java:1583)
+
+   Locked ownable synchronizers:
+	- None
+
+"notification-sender-19" #49 [83] daemon prio=5 os_prio=0 cpu=0.17ms elapsed=4.14s tid=0x0000752544276cf0 nid=83 waiting on condition  [0x00007524c9bfe000]
+   java.lang.Thread.State: TIMED_WAITING (sleeping)
+	at java.lang.Thread.sleep0(java.base@21.0.13.1/Native Method)
+	at java.lang.Thread.sleep(java.base@21.0.13.1/Thread.java:509)
+	at com.exemple.order.OrderService.pause(OrderService.java:44)
+	at com.exemple.notify.NotificationSender.deliver(NotificationSender.java:18)
+	at com.exemple.notify.NotificationSender.lambda$sendAsync$0(NotificationSender.java:12)
+	at com.exemple.notify.NotificationSender$$Lambda/0x00007524d0003a08.run(Unknown Source)
+	at java.lang.Thread.runWith(java.base@21.0.13.1/Thread.java:1596)
+	at java.lang.Thread.run(java.base@21.0.13.1/Thread.java:1583)
+
+   Locked ownable synchronizers:
+	- None
+
+"notification-sender-20" #50 [84] daemon prio=5 os_prio=0 cpu=0.15ms elapsed=4.14s tid=0x0000752544278570 nid=84 waiting on condition  [0x00007524c9afe000]
+   java.lang.Thread.State: TIMED_WAITING (sleeping)
+	at java.lang.Thread.sleep0(java.base@21.0.13.1/Native Method)
+	at java.lang.Thread.sleep(java.base@21.0.13.1/Thread.java:509)
+	at com.exemple.order.OrderService.pause(OrderService.java:44)
+	at com.exemple.notify.NotificationSender.deliver(NotificationSender.java:18)
+	at com.exemple.notify.NotificationSender.lambda$sendAsync$0(NotificationSender.java:12)
+	at com.exemple.notify.NotificationSender$$Lambda/0x00007524d0003a08.run(Unknown Source)
+	at java.lang.Thread.runWith(java.base@21.0.13.1/Thread.java:1596)
+	at java.lang.Thread.run(java.base@21.0.13.1/Thread.java:1583)
+
+   Locked ownable synchronizers:
+	- None
+
+"notification-sender-21" #51 [85] daemon prio=5 os_prio=0 cpu=0.16ms elapsed=4.14s tid=0x0000752544279c80 nid=85 waiting on condition  [0x00007524c99fe000]
+   java.lang.Thread.State: TIMED_WAITING (sleeping)
+	at java.lang.Thread.sleep0(java.base@21.0.13.1/Native Method)
+	at java.lang.Thread.sleep(java.base@21.0.13.1/Thread.java:509)
+	at com.exemple.order.OrderService.pause(OrderService.java:44)
+	at com.exemple.notify.NotificationSender.deliver(NotificationSender.java:18)
+	at com.exemple.notify.NotificationSender.lambda$sendAsync$0(NotificationSender.java:12)
+	at com.exemple.notify.NotificationSender$$Lambda/0x00007524d0003a08.run(Unknown Source)
+	at java.lang.Thread.runWith(java.base@21.0.13.1/Thread.java:1596)
+	at java.lang.Thread.run(java.base@21.0.13.1/Thread.java:1583)
+
+   Locked ownable synchronizers:
+	- None
+
+"notification-sender-22" #52 [86] daemon prio=5 os_prio=0 cpu=0.25ms elapsed=4.14s tid=0x000075254427b510 nid=86 waiting on condition  [0x00007524c98fe000]
+   java.lang.Thread.State: TIMED_WAITING (sleeping)
+	at java.lang.Thread.sleep0(java.base@21.0.13.1/Native Method)
+	at java.lang.Thread.sleep(java.base@21.0.13.1/Thread.java:509)
+	at com.exemple.order.OrderService.pause(OrderService.java:44)
+	at com.exemple.notify.NotificationSender.deliver(NotificationSender.java:18)
+	at com.exemple.notify.NotificationSender.lambda$sendAsync$0(NotificationSender.java:12)
+	at com.exemple.notify.NotificationSender$$Lambda/0x00007524d0003a08.run(Unknown Source)
+	at java.lang.Thread.runWith(java.base@21.0.13.1/Thread.java:1596)
+	at java.lang.Thread.run(java.base@21.0.13.1/Thread.java:1583)
+
+   Locked ownable synchronizers:
+	- None
+
+"notification-sender-23" #53 [87] daemon prio=5 os_prio=0 cpu=0.15ms elapsed=4.14s tid=0x000075254427cdb0 nid=87 waiting on condition  [0x00007524c97fe000]
+   java.lang.Thread.State: TIMED_WAITING (sleeping)
+	at java.lang.Thread.sleep0(java.base@21.0.13.1/Native Method)
+	at java.lang.Thread.sleep(java.base@21.0.13.1/Thread.java:509)
+	at com.exemple.order.OrderService.pause(OrderService.java:44)
+	at com.exemple.notify.NotificationSender.deliver(NotificationSender.java:18)
+	at com.exemple.notify.NotificationSender.lambda$sendAsync$0(NotificationSender.java:12)
+	at com.exemple.notify.NotificationSender$$Lambda/0x00007524d0003a08.run(Unknown Source)
+	at java.lang.Thread.runWith(java.base@21.0.13.1/Thread.java:1596)
+	at java.lang.Thread.run(java.base@21.0.13.1/Thread.java:1583)
+
+   Locked ownable synchronizers:
+	- None
+
+"notification-sender-24" #54 [88] daemon prio=5 os_prio=0 cpu=0.16ms elapsed=4.14s tid=0x000075254427e650 nid=88 waiting on condition  [0x00007524c96fe000]
+   java.lang.Thread.State: TIMED_WAITING (sleeping)
+	at java.lang.Thread.sleep0(java.base@21.0.13.1/Native Method)
+	at java.lang.Thread.sleep(java.base@21.0.13.1/Thread.java:509)
+	at com.exemple.order.OrderService.pause(OrderService.java:44)
+	at com.exemple.notify.NotificationSender.deliver(NotificationSender.java:18)
+	at com.exemple.notify.NotificationSender.lambda$sendAsync$0(NotificationSender.java:12)
+	at com.exemple.notify.NotificationSender$$Lambda/0x00007524d0003a08.run(Unknown Source)
+	at java.lang.Thread.runWith(java.base@21.0.13.1/Thread.java:1596)
+	at java.lang.Thread.run(java.base@21.0.13.1/Thread.java:1583)
+
+   Locked ownable synchronizers:
+	- None
+
+"notification-sender-25" #55 [89] daemon prio=5 os_prio=0 cpu=0.15ms elapsed=4.14s tid=0x000075254427ff00 nid=89 waiting on condition  [0x00007524c95fe000]
+   java.lang.Thread.State: TIMED_WAITING (sleeping)
+	at java.lang.Thread.sleep0(java.base@21.0.13.1/Native Method)
+	at java.lang.Thread.sleep(java.base@21.0.13.1/Thread.java:509)
+	at com.exemple.order.OrderService.pause(OrderService.java:44)
+	at com.exemple.notify.NotificationSender.deliver(NotificationSender.java:18)
+	at com.exemple.notify.NotificationSender.lambda$sendAsync$0(NotificationSender.java:12)
+	at com.exemple.notify.NotificationSender$$Lambda/0x00007524d0003a08.run(Unknown Source)
+	at java.lang.Thread.runWith(java.base@21.0.13.1/Thread.java:1596)
+	at java.lang.Thread.run(java.base@21.0.13.1/Thread.java:1583)
+
+   Locked ownable synchronizers:
+	- None
+
+"notification-sender-26" #56 [90] daemon prio=5 os_prio=0 cpu=0.19ms elapsed=4.14s tid=0x00007525442817b0 nid=90 waiting on condition  [0x00007524c94fe000]
+   java.lang.Thread.State: TIMED_WAITING (sleeping)
+	at java.lang.Thread.sleep0(java.base@21.0.13.1/Native Method)
+	at java.lang.Thread.sleep(java.base@21.0.13.1/Thread.java:509)
+	at com.exemple.order.OrderService.pause(OrderService.java:44)
+	at com.exemple.notify.NotificationSender.deliver(NotificationSender.java:18)
+	at com.exemple.notify.NotificationSender.lambda$sendAsync$0(NotificationSender.java:12)
+	at com.exemple.notify.NotificationSender$$Lambda/0x00007524d0003a08.run(Unknown Source)
+	at java.lang.Thread.runWith(java.base@21.0.13.1/Thread.java:1596)
+	at java.lang.Thread.run(java.base@21.0.13.1/Thread.java:1583)
+
+   Locked ownable synchronizers:
+	- None
+
+"notification-sender-27" #57 [91] daemon prio=5 os_prio=0 cpu=0.15ms elapsed=4.14s tid=0x0000752544283070 nid=91 waiting on condition  [0x00007524c93fe000]
+   java.lang.Thread.State: TIMED_WAITING (sleeping)
+	at java.lang.Thread.sleep0(java.base@21.0.13.1/Native Method)
+	at java.lang.Thread.sleep(java.base@21.0.13.1/Thread.java:509)
+	at com.exemple.order.OrderService.pause(OrderService.java:44)
+	at com.exemple.notify.NotificationSender.deliver(NotificationSender.java:18)
+	at com.exemple.notify.NotificationSender.lambda$sendAsync$0(NotificationSender.java:12)
+	at com.exemple.notify.NotificationSender$$Lambda/0x00007524d0003a08.run(Unknown Source)
+	at java.lang.Thread.runWith(java.base@21.0.13.1/Thread.java:1596)
+	at java.lang.Thread.run(java.base@21.0.13.1/Thread.java:1583)
+
+   Locked ownable synchronizers:
+	- None
+
+"notification-sender-28" #58 [92] daemon prio=5 os_prio=0 cpu=0.09ms elapsed=4.14s tid=0x0000752544284bd0 nid=92 waiting on condition  [0x00007524c92fe000]
+   java.lang.Thread.State: TIMED_WAITING (sleeping)
+	at java.lang.Thread.sleep0(java.base@21.0.13.1/Native Method)
+	at java.lang.Thread.sleep(java.base@21.0.13.1/Thread.java:509)
+	at com.exemple.order.OrderService.pause(OrderService.java:44)
+	at com.exemple.notify.NotificationSender.deliver(NotificationSender.java:18)
+	at com.exemple.notify.NotificationSender.lambda$sendAsync$0(NotificationSender.java:12)
+	at com.exemple.notify.NotificationSender$$Lambda/0x00007524d0003a08.run(Unknown Source)
+	at java.lang.Thread.runWith(java.base@21.0.13.1/Thread.java:1596)
+	at java.lang.Thread.run(java.base@21.0.13.1/Thread.java:1583)
+
+   Locked ownable synchronizers:
+	- None
+
+"notification-sender-29" #59 [93] daemon prio=5 os_prio=0 cpu=0.09ms elapsed=4.14s tid=0x00007525442864a0 nid=93 waiting on condition  [0x00007524c91fe000]
+   java.lang.Thread.State: TIMED_WAITING (sleeping)
+	at java.lang.Thread.sleep0(java.base@21.0.13.1/Native Method)
+	at java.lang.Thread.sleep(java.base@21.0.13.1/Thread.java:509)
+	at com.exemple.order.OrderService.pause(OrderService.java:44)
+	at com.exemple.notify.NotificationSender.deliver(NotificationSender.java:18)
+	at com.exemple.notify.NotificationSender.lambda$sendAsync$0(NotificationSender.java:12)
+	at com.exemple.notify.NotificationSender$$Lambda/0x00007524d0003a08.run(Unknown Source)
+	at java.lang.Thread.runWith(java.base@21.0.13.1/Thread.java:1596)
+	at java.lang.Thread.run(java.base@21.0.13.1/Thread.java:1583)
+
+   Locked ownable synchronizers:
+	- None
+
+"notification-sender-30" #60 [94] daemon prio=5 os_prio=0 cpu=0.15ms elapsed=4.14s tid=0x0000752544287d70 nid=94 waiting on condition  [0x00007524c90fe000]
+   java.lang.Thread.State: TIMED_WAITING (sleeping)
+	at java.lang.Thread.sleep0(java.base@21.0.13.1/Native Method)
+	at java.lang.Thread.sleep(java.base@21.0.13.1/Thread.java:509)
+	at com.exemple.order.OrderService.pause(OrderService.java:44)
+	at com.exemple.notify.NotificationSender.deliver(NotificationSender.java:18)
+	at com.exemple.notify.NotificationSender.lambda$sendAsync$0(NotificationSender.java:12)
+	at com.exemple.notify.NotificationSender$$Lambda/0x00007524d0003a08.run(Unknown Source)
+	at java.lang.Thread.runWith(java.base@21.0.13.1/Thread.java:1596)
+	at java.lang.Thread.run(java.base@21.0.13.1/Thread.java:1583)
+
+   Locked ownable synchronizers:
+	- None
+
+"notification-sender-31" #61 [95] daemon prio=5 os_prio=0 cpu=0.15ms elapsed=4.14s tid=0x0000752544289240 nid=95 waiting on condition  [0x00007524c8ffe000]
+   java.lang.Thread.State: TIMED_WAITING (sleeping)
+	at java.lang.Thread.sleep0(java.base@21.0.13.1/Native Method)
+	at java.lang.Thread.sleep(java.base@21.0.13.1/Thread.java:509)
+	at com.exemple.order.OrderService.pause(OrderService.java:44)
+	at com.exemple.notify.NotificationSender.deliver(NotificationSender.java:18)
+	at com.exemple.notify.NotificationSender.lambda$sendAsync$0(NotificationSender.java:12)
+	at com.exemple.notify.NotificationSender$$Lambda/0x00007524d0003a08.run(Unknown Source)
+	at java.lang.Thread.runWith(java.base@21.0.13.1/Thread.java:1596)
+	at java.lang.Thread.run(java.base@21.0.13.1/Thread.java:1583)
+
+   Locked ownable synchronizers:
+	- None
+
+"notification-sender-32" #62 [96] daemon prio=5 os_prio=0 cpu=0.15ms elapsed=4.14s tid=0x000075254428a710 nid=96 waiting on condition  [0x00007524c8efe000]
+   java.lang.Thread.State: TIMED_WAITING (sleeping)
+	at java.lang.Thread.sleep0(java.base@21.0.13.1/Native Method)
+	at java.lang.Thread.sleep(java.base@21.0.13.1/Thread.java:509)
+	at com.exemple.order.OrderService.pause(OrderService.java:44)
+	at com.exemple.notify.NotificationSender.deliver(NotificationSender.java:18)
+	at com.exemple.notify.NotificationSender.lambda$sendAsync$0(NotificationSender.java:12)
+	at com.exemple.notify.NotificationSender$$Lambda/0x00007524d0003a08.run(Unknown Source)
+	at java.lang.Thread.runWith(java.base@21.0.13.1/Thread.java:1596)
+	at java.lang.Thread.run(java.base@21.0.13.1/Thread.java:1583)
+
+   Locked ownable synchronizers:
+	- None
+
+"notification-sender-33" #63 [97] daemon prio=5 os_prio=0 cpu=0.21ms elapsed=4.14s tid=0x000075254428bc50 nid=97 waiting on condition  [0x00007524c8dfe000]
+   java.lang.Thread.State: TIMED_WAITING (sleeping)
+	at java.lang.Thread.sleep0(java.base@21.0.13.1/Native Method)
+	at java.lang.Thread.sleep(java.base@21.0.13.1/Thread.java:509)
+	at com.exemple.order.OrderService.pause(OrderService.java:44)
+	at com.exemple.notify.NotificationSender.deliver(NotificationSender.java:18)
+	at com.exemple.notify.NotificationSender.lambda$sendAsync$0(NotificationSender.java:12)
+	at com.exemple.notify.NotificationSender$$Lambda/0x00007524d0003a08.run(Unknown Source)
+	at java.lang.Thread.runWith(java.base@21.0.13.1/Thread.java:1596)
+	at java.lang.Thread.run(java.base@21.0.13.1/Thread.java:1583)
+
+   Locked ownable synchronizers:
+	- None
+
+"notification-sender-34" #64 [98] daemon prio=5 os_prio=0 cpu=0.22ms elapsed=4.14s tid=0x000075254428d370 nid=98 waiting on condition  [0x00007524c8cfe000]
+   java.lang.Thread.State: TIMED_WAITING (sleeping)
+	at java.lang.Thread.sleep0(java.base@21.0.13.1/Native Method)
+	at java.lang.Thread.sleep(java.base@21.0.13.1/Thread.java:509)
+	at com.exemple.order.OrderService.pause(OrderService.java:44)
+	at com.exemple.notify.NotificationSender.deliver(NotificationSender.java:18)
+	at com.exemple.notify.NotificationSender.lambda$sendAsync$0(NotificationSender.java:12)
+	at com.exemple.notify.NotificationSender$$Lambda/0x00007524d0003a08.run(Unknown Source)
+	at java.lang.Thread.runWith(java.base@21.0.13.1/Thread.java:1596)
+	at java.lang.Thread.run(java.base@21.0.13.1/Thread.java:1583)
+
+   Locked ownable synchronizers:
+	- None
+
+"notification-sender-35" #65 [99] daemon prio=5 os_prio=0 cpu=0.21ms elapsed=4.14s tid=0x000075254428f1d0 nid=99 waiting on condition  [0x00007524c8bfe000]
+   java.lang.Thread.State: TIMED_WAITING (sleeping)
+	at java.lang.Thread.sleep0(java.base@21.0.13.1/Native Method)
+	at java.lang.Thread.sleep(java.base@21.0.13.1/Thread.java:509)
+	at com.exemple.order.OrderService.pause(OrderService.java:44)
+	at com.exemple.notify.NotificationSender.deliver(NotificationSender.java:18)
+	at com.exemple.notify.NotificationSender.lambda$sendAsync$0(NotificationSender.java:12)
+	at com.exemple.notify.NotificationSender$$Lambda/0x00007524d0003a08.run(Unknown Source)
+	at java.lang.Thread.runWith(java.base@21.0.13.1/Thread.java:1596)
+	at java.lang.Thread.run(java.base@21.0.13.1/Thread.java:1583)
+
+   Locked ownable synchronizers:
+	- None
+
+"notification-sender-36" #66 [100] daemon prio=5 os_prio=0 cpu=0.19ms elapsed=4.14s tid=0x0000752544290d70 nid=100 waiting on condition  [0x00007524c8afe000]
+   java.lang.Thread.State: TIMED_WAITING (sleeping)
+	at java.lang.Thread.sleep0(java.base@21.0.13.1/Native Method)
+	at java.lang.Thread.sleep(java.base@21.0.13.1/Thread.java:509)
+	at com.exemple.order.OrderService.pause(OrderService.java:44)
+	at com.exemple.notify.NotificationSender.deliver(NotificationSender.java:18)
+	at com.exemple.notify.NotificationSender.lambda$sendAsync$0(NotificationSender.java:12)
+	at com.exemple.notify.NotificationSender$$Lambda/0x00007524d0003a08.run(Unknown Source)
+	at java.lang.Thread.runWith(java.base@21.0.13.1/Thread.java:1596)
+	at java.lang.Thread.run(java.base@21.0.13.1/Thread.java:1583)
+
+   Locked ownable synchronizers:
+	- None
+
+"notification-sender-37" #67 [101] daemon prio=5 os_prio=0 cpu=0.16ms elapsed=4.14s tid=0x0000752544292680 nid=101 waiting on condition  [0x00007524c89fe000]
+   java.lang.Thread.State: TIMED_WAITING (sleeping)
+	at java.lang.Thread.sleep0(java.base@21.0.13.1/Native Method)
+	at java.lang.Thread.sleep(java.base@21.0.13.1/Thread.java:509)
+	at com.exemple.order.OrderService.pause(OrderService.java:44)
+	at com.exemple.notify.NotificationSender.deliver(NotificationSender.java:18)
+	at com.exemple.notify.NotificationSender.lambda$sendAsync$0(NotificationSender.java:12)
+	at com.exemple.notify.NotificationSender$$Lambda/0x00007524d0003a08.run(Unknown Source)
+	at java.lang.Thread.runWith(java.base@21.0.13.1/Thread.java:1596)
+	at java.lang.Thread.run(java.base@21.0.13.1/Thread.java:1583)
+
+   Locked ownable synchronizers:
+	- None
+
+"notification-sender-38" #68 [102] daemon prio=5 os_prio=0 cpu=0.21ms elapsed=4.14s tid=0x0000752544293f90 nid=102 waiting on condition  [0x00007524c88fe000]
+   java.lang.Thread.State: TIMED_WAITING (sleeping)
+	at java.lang.Thread.sleep0(java.base@21.0.13.1/Native Method)
+	at java.lang.Thread.sleep(java.base@21.0.13.1/Thread.java:509)
+	at com.exemple.order.OrderService.pause(OrderService.java:44)
+	at com.exemple.notify.NotificationSender.deliver(NotificationSender.java:18)
+	at com.exemple.notify.NotificationSender.lambda$sendAsync$0(NotificationSender.java:12)
+	at com.exemple.notify.NotificationSender$$Lambda/0x00007524d0003a08.run(Unknown Source)
+	at java.lang.Thread.runWith(java.base@21.0.13.1/Thread.java:1596)
+	at java.lang.Thread.run(java.base@21.0.13.1/Thread.java:1583)
+
+   Locked ownable synchronizers:
+	- None
+
+"notification-sender-39" #69 [103] daemon prio=5 os_prio=0 cpu=0.16ms elapsed=4.14s tid=0x00007525442958b0 nid=103 waiting on condition  [0x00007524c87fe000]
+   java.lang.Thread.State: TIMED_WAITING (sleeping)
+	at java.lang.Thread.sleep0(java.base@21.0.13.1/Native Method)
+	at java.lang.Thread.sleep(java.base@21.0.13.1/Thread.java:509)
+	at com.exemple.order.OrderService.pause(OrderService.java:44)
+	at com.exemple.notify.NotificationSender.deliver(NotificationSender.java:18)
+	at com.exemple.notify.NotificationSender.lambda$sendAsync$0(NotificationSender.java:12)
+	at com.exemple.notify.NotificationSender$$Lambda/0x00007524d0003a08.run(Unknown Source)
+	at java.lang.Thread.runWith(java.base@21.0.13.1/Thread.java:1596)
+	at java.lang.Thread.run(java.base@21.0.13.1/Thread.java:1583)
+
+   Locked ownable synchronizers:
+	- None
+
+"notification-sender-40" #70 [104] daemon prio=5 os_prio=0 cpu=0.16ms elapsed=4.14s tid=0x00007525442971d0 nid=104 waiting on condition  [0x00007524c86fe000]
+   java.lang.Thread.State: TIMED_WAITING (sleeping)
+	at java.lang.Thread.sleep0(java.base@21.0.13.1/Native Method)
+	at java.lang.Thread.sleep(java.base@21.0.13.1/Thread.java:509)
+	at com.exemple.order.OrderService.pause(OrderService.java:44)
+	at com.exemple.notify.NotificationSender.deliver(NotificationSender.java:18)
+	at com.exemple.notify.NotificationSender.lambda$sendAsync$0(NotificationSender.java:12)
+	at com.exemple.notify.NotificationSender$$Lambda/0x00007524d0003a08.run(Unknown Source)
+	at java.lang.Thread.runWith(java.base@21.0.13.1/Thread.java:1596)
+	at java.lang.Thread.run(java.base@21.0.13.1/Thread.java:1583)
+
+   Locked ownable synchronizers:
+	- None
+
+"Attach Listener" #71 [124] daemon prio=9 os_prio=0 cpu=0.29ms elapsed=0.10s tid=0x00007524b4001890 nid=124 waiting on condition  [0x0000000000000000]
+   java.lang.Thread.State: RUNNABLE
+
+   Locked ownable synchronizers:
+	- None
+
+"VM Thread" os_prio=0 cpu=1.39ms elapsed=4.20s tid=0x0000752544197a70 nid=43 runnable  
+
+"VM Periodic Task Thread" os_prio=0 cpu=3.88ms elapsed=4.20s tid=0x00007525441826a0 nid=42 waiting on condition  
+
+"G1 Service" os_prio=0 cpu=0.30ms elapsed=4.21s tid=0x0000752544165690 nid=41 runnable  
+
+"G1 Refine#0" os_prio=0 cpu=0.14ms elapsed=4.21s tid=0x0000752544164500 nid=40 runnable  
+
+"G1 Conc#0" os_prio=0 cpu=0.12ms elapsed=4.21s tid=0x0000752544058d40 nid=39 runnable  
+
+"G1 Main Marker" os_prio=0 cpu=0.12ms elapsed=4.21s tid=0x0000752544057fb0 nid=38 runnable  
+
+"GC Thread#0" os_prio=0 cpu=0.14ms elapsed=4.21s tid=0x00007525440546e0 nid=37 runnable  
+
+JNI global refs: 8, weak refs: 0
+
