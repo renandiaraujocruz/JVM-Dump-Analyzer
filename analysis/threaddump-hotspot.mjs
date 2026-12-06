@@ -11,6 +11,8 @@ const WAIT_LOCK_RE = /^\s+- waiting to lock <(0x[0-9a-f]+)>(?: \(a ([^)]+)\))?/;
 const LOCKED_RE = /^\s+- locked <(0x[0-9a-f]+)>(?: \(a ([^)]+)\))?/;
 const PARK_RE = /^\s+- parking to wait for\s+<(0x[0-9a-f]+)>(?: \(a ([^)]+)\))?/;
 const WAITING_ON_RE = /^\s+- waiting on <(0x[0-9a-f]+)>(?: \(a ([^)]+)\))?/;
+// JDK 21+: thread waiting for another thread to finish a class's <clinit>
+const CLASS_INIT_RE = /^\s+- waiting on the Class initialization monitor for (\S+)/;
 const OWNABLE_HDR_RE = /^\s+Locked ownable synchronizers:/;
 const OWNABLE_RE = /^\s+- <(0x[0-9a-f]+)>(?: \(a ([^)]+)\))?/;
 const CPU_RE = /\bcpu=([\d.]+)ms/;
@@ -113,6 +115,8 @@ export function parseDump(text) {
     if (m) { cur.locked.push({ addr: normAddr(m[1]), cls: m[2] || null, frameIndex: cur.frames.length - 1 }); continue; }
     m = PARK_RE.exec(line);
     if (m) { cur.parkedOn = { addr: normAddr(m[1]), cls: m[2] || null, frameIndex: cur.frames.length - 1 }; continue; }
+    m = CLASS_INIT_RE.exec(line);
+    if (m) { cur.waitingClassInit = m[1]; continue; }
     m = WAITING_ON_RE.exec(line);
     if (m) { cur._released.add(m[1]); cur.waitingOn = { addr: normAddr(m[1]), cls: m[2] || null, frameIndex: cur.frames.length - 1 }; }
   }

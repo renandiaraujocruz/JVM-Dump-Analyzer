@@ -58,8 +58,8 @@ export function runRules(ctx) {
     for (const m of L.monitors) {
       if (m.contended < 1) continue;
       const holder = m.holders.length ? snap.threads.find((t) => t.id === m.holders[0]) : null;
-      if (!holder && m.kind === 'synchronizer' && snap.capabilities.ownableSynchronizers === 'supported') {
-        // with -l, parked threads without a holder are typically idle workers on a Condition
+      if (!holder && m.kind === 'synchronizer' && (snap.capabilities.ownableSynchronizers === 'supported' || /ConditionObject$/.test(m.cls || ''))) {
+        // parked threads without a holder are typically idle workers on a Condition (a Condition never has an owner)
         if (m.parked.every((id) => snap.threads.find((t) => t.id === id)?.idle)) continue;
       }
       if (!holder && m.contended < 2) continue;

@@ -40,7 +40,7 @@ export function crossCompare(samples, { by = 'key', frames = 3 } = {}) {
   const repeated = [];
   for (const [k, t0] of maps[0]) {
     const seq = maps.map((m) => m.get(k));
-    if (seq.some((t) => !t) || t0.internal || t0.idle) continue;
+    if (seq.some((t) => !t) || t0.internal || t0.idle || t0.role === 'jvm-internal') continue;
     if (seq.every((t) => sig(t) === sig(t0))) {
       const t1 = usable[0].time;
       const t2 = usable[usable.length - 1].time;
@@ -150,7 +150,8 @@ export function buildModel({ caseDoc, results }) {
 
   const profileId = caseDoc.profile || null;
   const suggestions = suggestProfiles(samples);
-  const effectiveProfile = profileId || 'generic';
+  // "automático" usa a sugestão de maior pontuação, como a tela e a ajuda descrevem
+  const effectiveProfile = profileId || (suggestions[0] && suggestions[0].id) || 'generic';
   const locks = new Map();
   for (const s of samples) {
     for (const t of s.threads) {

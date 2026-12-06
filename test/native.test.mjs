@@ -102,3 +102,29 @@ test('native view: figures from NMT and GC log, readings with sources, nothing m
   const agent = buildNativeView(m, { name: (s) => s, forAgent: true });
   assert.equal(agent.gc.pauses, undefined);
 });
+
+test('GC log: causes with nested parentheses ("Pause Full (System.gc())") are read', () => {
+  const log = [
+    '[2026-12-06T00:22:48.668+0000][0.825s][info][gc] GC(1) Pause Full (System.gc()) 6M->6M(27M) 5.430ms',
+    '[2026-12-06T00:22:49.000+0000][1.100s][info][gc] GC(2) Pause Young (Normal) (G1 Evacuation Pause) 14M->9M(27M) 1.200ms',
+    '[2026-12-06T00:22:50.085+0000][2.242s][info][gc] GC(3) Pause Full (System.gc()) 12M->8M(27M) 4.898ms',
+    '[2026-12-06T00:22:51.499+0000][3.656s][info][gc] GC(5) Pause Full (System.gc()) 14M->11M(27M) 5.510ms',
+  ].join('\n');
+  const g = parseGcLog(log);
+  assert.equal(g.summary.count, 4);
+  assert.equal(g.summary.fullCount, 3);
+  assert.equal(g.summary.risingFloorAfterFull, true);
+});
+
+test('GC log with "time,uptime" decorations: uptime is read from its own bracket and the overhead is computed', () => {
+  const log = [
+    '[2026-12-06T00:20:10.231+0000][0.100s][info][gc] GC(1) Pause Young (Normal) (G1 Evacuation Pause) 20M->10M(64M) 5.000ms',
+    '[2026-12-06T00:20:11.231+0000][1.100s][info][gc] GC(2) Pause Young (Normal) (G1 Evacuation Pause) 30M->12M(64M) 5.000ms',
+  ].join('\n');
+  const g = parseGcLog(log);
+  assert.equal(g.pauses[0].uptimeS, 0.1);
+  assert.equal(g.pauses[0].time, '2026-12-06T00:20:10.231+0000');
+  assert.equal(g.summary.spanS, 1);
+  assert.equal(g.summary.gcOverheadPct, 1);
+});
+

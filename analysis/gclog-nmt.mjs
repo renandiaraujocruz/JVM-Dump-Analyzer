@@ -11,13 +11,17 @@ const UNIT = { B: 1, K: 1024, M: 1024 ** 2, G: 1024 ** 3 };
 export function parseGcLog(text, { artifactId = 'a', label = 'GC log' } = {}) {
   const pauses = [];
   // G1 writes several parenthesised causes in a row: "Pause Young (Normal) (G1 Evacuation Pause) 13M->13M(252M) 5.2ms".
-  const re = /^\[([^\]]+)\](?:\[[^\]]*\])*\s*GC\((\d+)\) (Pause [^\d(]+?(?:\s*\([^)]*\))*)\s+(\d+)([BKMG])->(\d+)([BKMG])\((\d+)([BKMG])\)\s+([\d.]+)ms/;
+  // A cause may itself contain parentheses: "Pause Full (System.gc()) 6M->6M(27M) 5.4ms".
+  const re = /^((?:\[[^\]]*\])+)\s*GC\((\d+)\) (Pause [^\d(]+?(?:\s*\((?:[^()]|\([^()]*\))*\))*)\s+(\d+)([BKMG])->(\d+)([BKMG])\((\d+)([BKMG])\)\s+([\d.]+)ms/;
   for (const line of text.split(/\r\n|\n|\r/)) {
     const m = re.exec(line);
     if (!m) continue;
-    const up = /([\d.]+)s/.exec(m[1]);
+    // Decorations come in any order ("[time][uptime][level][tags]", "[uptime][level]…"): pick each by its shape.
+    const deco = [...m[1].matchAll(/\[([^\]]*)\]/g)].map((x) => x[1]);
+    const upDeco = deco.find((d) => /^[\d.]+s$/.test(d));
+    const timeDeco = deco.find((d) => /^\d{4}-/.test(d));
     pauses.push({
-      gc: Number(m[2]), uptimeS: up ? Number(up[1]) : null, time: /^\d{4}-/.test(m[1]) ? m[1].split(']')[0] : null,
+      gc: Number(m[2]), uptimeS: upDeco ? Number(upDeco.slice(0, -1)) : null, time: timeDeco || null,
       kind: m[3].trim(),
       beforeBytes: Number(m[4]) * UNIT[m[5]], afterBytes: Number(m[6]) * UNIT[m[7]], heapBytes: Number(m[8]) * UNIT[m[9]],
       pauseMs: Number(m[10]),

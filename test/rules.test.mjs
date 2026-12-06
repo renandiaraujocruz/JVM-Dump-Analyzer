@@ -90,3 +90,40 @@ test('without a heap dump nothing claims "retido" (dominates links absent)', () 
   assert.ok(!m.findings.some((f) => f.links.some((l) => l.type === 'dominates')));
   assert.ok(m.overview.cannot.some((c) => /retid|heap/i.test(typeof c === 'string' || c instanceof String ? String(c) : c.text)));
 });
+
+// Regressions found by the examples/ cases (real JDK 21 / OpenJ9 dumps).
+test('automatic profile uses the top suggestion: event loop rule works without choosing a profile', () => {
+  const threads = [
+    { name: 'reactor-http-nio-3', state: 'TIMED_WAITING', detail: 'sleeping', frames: ['java.lang.Thread.sleep(Native Method)', 'com.exemple.web.ProductHandler.getProduct(ProductHandler.java:8)'] },
+    { name: 'http-nio-8080-exec-1', state: 'WAITING', detail: 'parking', frames: ['jdk.internal.misc.Unsafe.park(Native Method)', 'java.util.concurrent.LinkedBlockingQueue.take(LinkedBlockingQueue.java:435)'] },
+  ];
+  const m = model([jstack(threads)]);
+  assert.equal(rules(m, 'event-loop-bloqueado').length, 1);
+  assert.equal(rules(model([jstack(threads)], { profile: 'generic' }), 'event-loop-bloqueado').length, 0);
+});
+
+test('HotSpot JDK 21 "waiting on the Class initialization monitor" → class-init finding', () => {
+  const t = jstack([
+    { name: 'w-1', frames: ['com.exemple.config.FeatureFlags.loadFromConfigServer(FeatureFlags.java:20)', 'com.exemple.config.FeatureFlags.<clinit>(FeatureFlags.java:11)'], state: 'TIMED_WAITING', detail: 'sleeping' },
+    { name: 'w-2', frames: ['com.exemple.demo.Main.lambda$main$9(Main.java:78)', 'java.lang.Thread.run(Thread.java:1583)'] },
+  ]).replace('\tat com.exemple.demo.Main.lambda$main$9(Main.java:78)', '\tat com.exemple.demo.Main.lambda$main$9(Main.java:78)\n\t- waiting on the Class initialization monitor for com.exemple.config.FeatureFlags');
+  const f = rules(model([t]), 'class-init');
+  assert.equal(f.length, 1);
+  assert.match(String(f[0].claim), /w-1/);
+});
+
+test('idle workers parked on a Condition are not "waiting without a holder", even without -l', () => {
+  const idle = (n) => ({ name: `pool-1-thread-${n}`, state: 'WAITING', detail: 'parking', frames: ['jdk.internal.misc.Unsafe.park(Native Method)', 'java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject.await(AbstractQueuedSynchronizer.java:1)', 'java.util.concurrent.LinkedBlockingQueue.take(LinkedBlockingQueue.java:435)'], park: ['0x00000000cccc0001', 'java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject'] });
+  const noL = jstack([idle(1), idle(2), idle(3)]).replace(/\n   Locked ownable synchronizers:\n\t- None\n/g, '\n');
+  assert.equal(rules(model([noL]), 'sem-detentora').length, 0);
+});
+
+test('JVM internal threads with Java frames are not reported as "repeated stack"', () => {
+  const attach = { name: 'Attach API wait loop', tid: 501, frames: ['openj9.internal.tools.attach.target.IPC.waitSemaphore(Native Method)', 'openj9.internal.tools.attach.target.WaitLoop.run(WaitLoop.java:1)'] };
+  const busy = { name: 'worker-1', tid: 502, frames: ['com.exemple.integration.PaymentGatewayClient.awaitSettlement(PaymentGatewayClient.java:11)'] };
+  const m = model([jstack([attach, busy]), jstack([attach, busy], { time: '2026-12-04 10:00:05' })]);
+  const names = rules(m, 'stack-repetida').map((f) => String(f.claim));
+  assert.ok(names.some((c) => c.includes('worker-1')));
+  assert.ok(!names.some((c) => c.includes('Attach API')));
+});
+
