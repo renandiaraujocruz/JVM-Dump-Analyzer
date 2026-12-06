@@ -168,3 +168,11 @@ test('allowed folders: a previously allowed folder that disappeared does not blo
   } finally { done(); }
 });
 
+test('agent availability: only a server with an agent session offers "Ask the agent" (standalone does not)', async () => {
+  const { createApp } = await import('../app/create-app.mjs');
+  const standalone = createApp({ dataDir: tmpDir(), startQueue: false });
+  const copilot = createApp({ dataDir: tmpDir(), startQueue: false, sendToAgent: async () => 'm1' });
+  assert.equal(standalone.agentAvailable, false);
+  assert.equal(copilot.agentAvailable, true);
+  standalone.close(); copilot.close();
+});

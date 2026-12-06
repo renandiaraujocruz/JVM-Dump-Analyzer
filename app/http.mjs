@@ -76,7 +76,7 @@ export async function startServer(app, { log = () => {}, host = '127.0.0.1', pub
     }
     if (seg[0] === 'state' && req.method === 'GET') {
       const inst = q.instance ? await app.getInstance(q.instance) : null;
-      return send(res, 200, { instance: inst, settings: await app.getSettingsView(), cases: await app.listCases(), health: await app.health(), profiles: app.profiles() });
+      return send(res, 200, { instance: inst, settings: await app.getSettingsView(), cases: await app.listCases(), health: await app.health(), profiles: app.profiles(), agent: app.agentAvailable });
     }
     if (seg[0] === 'instance' && req.method === 'POST') {
       const b = await readJson(req);

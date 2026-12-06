@@ -511,3 +511,4 @@ button.fb-dir { display: inline; text-align: left; overflow-wrap: break-word; }
 .gc-chart svg text.axis { fill: var(--muted); font-size: 11px; }
 .gc-chart rect.gc-hit { fill: transparent; }
 .gc-chart rect.gc-hit:hover { fill: var(--fg); opacity: .07; }
+#askAgent[hidden] { display: none; }

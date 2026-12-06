@@ -321,6 +321,10 @@ for (const el of document.querySelectorAll('[data-i18n-attr]')) for (const a of 
   async function loadState() {
     const st = await api('GET', `/api/state?instance=${encodeURIComponent(S.iid)}`);
     S.cases = st.cases; S.settings = st.settings; S.health = st.health; S.profiles = st.profiles;
+    // The button starts hidden (index.html) and is hidden for good only when the server says there is no agent
+    // session (standalone); a server that does not report it (older version) keeps the button.
+    const ask = document.querySelector('#askAgent');
+    if (ask) { ask.hidden = st.agent === false; if (ask.hidden) document.querySelector('#assistantPanel')?.setAttribute('hidden', ''); }
     const inst = st.instance;
     if (inst && inst.caseId && S.cases.some((c) => c.id === inst.caseId)) S.caseId = inst.caseId;
     else if (!S.caseId && S.cases.length) S.caseId = S.cases[0].id;

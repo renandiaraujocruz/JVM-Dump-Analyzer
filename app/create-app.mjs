@@ -818,6 +818,7 @@ export function createApp({ dataDir = defaultDataDir(), log = () => {}, engine =
     addFinding, reviewFinding, getInstance, setInstance, focus, requestDiscard, cancelDiscard, executeDiscard,
     exportEvidence, reveal, uiMatrix, uiFlame, uiLockGraph, uiNative, uiHeap, health, loadModel,
     getAssistance: assistance.read, askAgent: assistance.ask, presentAnswer: assistance.present,
+    agentAvailable: typeof sendToAgent === 'function',
     readAudit: (caseId) => readAudit(caseDir(caseId)), cancelJob: (id) => queue.cancel(id), queue,
     profiles: () => Object.values(loadProfiles()).map((p) => ({ id: p.id, label: p.label, validatedOn: p.validatedOn })),
     close: () => queue.stop(),
