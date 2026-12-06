@@ -40,16 +40,21 @@ The rules in `analysis/rules.mjs` produce findings on their own. Each one says w
 15. **Floor after Full GC rising**: the heap left after each Full GC keeps increasing, the classic sign of a leak (needs a GC log).
 16. **Largest native memory area** outside the Java heap (needs NMT).
 17. **Native memory growing** between two NMT collections (for example Thread, Class/Metaspace or Internal).
+18. **Heap close to its size**: in the last quarter of the GC log, the heap never drops below 75% of its size after a GC, so little room is left between collections (needs a GC log).
+19. **GC overhead**: GC pauses add up to 10% or more of the period covered by the GC log.
+20. **Thread count growing** across thread dumps (by 20 threads and 25% or more), with the thread names that grew the most. A thread leak candidate.
+21. **Class loader leak**: shows up as native memory growing in the *Class* category (finding 17), next to the loaded class count in Heap vs. native.
+22. **`-Xmx` above or close to the container limit**: the heap may grow to 85% or more of the container memory (or heap + native memory already past it), so the kernel may kill the process without an OutOfMemoryError. The limit comes from the javacore's cgroup section or the GC log (`-Xlog:os+container`); `-Xmx` from the javacore, NMT or GC log.
+23. **Container at its memory limit**: the javacore's cgroup counters say the container reached or came close to its limit, or its usage is at 90% or more of it (no example case: the counters only move when the limit is hit).
 
 ### What the views help you investigate
 
 - **Who retains memory, and in which code**: "From memory to code" follows object → frame → thread.
-- **Heap close to the limit**: compares heap in use, committed and `-Xmx`, showing the risk of OutOfMemoryError.
+- **Heap close to the limit**: compares heap in use, committed and `-Xmx`, and charts the heap before and after each GC.
 - **The process grows but the heap doesn't**: Heap vs. native separates the Java heap from the JVM's native memory and shows what is left out (JNI, glibc).
 - **GC overhead**: time in pauses, long pauses and frequent Full GCs.
-- **Thread leak**: the number of threads grows between samples or NMT collections.
-- **Classloader or metaspace leak**: the number of loaded classes grows.
-- **`-Xmx` larger than the container limit**: the javacore's cgroup section shows the limit.
+- **Thread and classloader leaks**: thread and loaded class counts side by side in samples and NMT collections.
+- **Container limits**: the javacore's cgroup section next to the heap figures.
 - **Where threads pile up**: flame graph and grouping by stack.
 - **Bottlenecks by thread role**: HTTP workers, executors and JDBC pools, classified by the JBoss EAP, WebSphere, Spring Boot or generic profiles.
 

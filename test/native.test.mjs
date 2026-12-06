@@ -128,3 +128,76 @@ test('GC log with "time,uptime" decorations: uptime is read from its own bracket
   assert.equal(g.summary.gcOverheadPct, 1);
 });
 
+// ---------- memory rules: -Xmx vs container limit, cgroup limit, heap floor, GC overhead, thread growth ----------
+import { runRules, memoryRules, MEM_RULES } from '../analysis/rules.mjs';
+import { parseJavacore } from '../analysis/javacore.mjs';
+
+const rulesOf = (ctx) => runRules({ samples: [], locks: new Map(), cross: null, histCompare: [], heap: [], gc: null, nmt: null, nmtCompare: null, javacores: [], ...ctx });
+const jcText = (xmx, limit, extra = '') => [
+  '0SECTION       TITLE subcomponent dump routine',
+  '1TICHARSET     UTF-8',
+  '0SECTION       ENVINFO subcomponent dump routine',
+  `2CIUSERARG               -Xmx${xmx}`,
+  '1CICGRPINFO    Cgroup Information',
+  '2CICGRPINFO    subsystem : memory',
+  `3CICGRPINFO        Memory Limit : ${limit} bytes`,
+  '3CICGRPINFO        Memory Usage : 100000000 bytes',
+  extra,
+].join('\n');
+
+
+test('rule xmx-limite: -Xmx above (or close to) the container limit; not when there is room', () => {
+  const jc = parseJavacore(jcText('512m', 268435456));
+  const mem = jc[0].javacore.memory;
+  assert.equal(mem.maxHeapBytes, 512 * MiB);
+  assert.equal(mem.containerLimitBytes, 256 * MiB);
+  const javacore = { memory: mem };
+  const over = rulesOf({ javacores: [{ id: 'j1', label: 'jc', javacore }] }).filter((f) => f.rule === 'xmx-limite');
+  assert.equal(over.length, 1);
+  assert.match(String(over[0].claim), /200%/);
+  const close = rulesOf({ javacores: [{ id: 'j1', label: 'jc', javacore: { memory: { maxHeapBytes: 230 * MiB, containerLimitBytes: 256 * MiB } } }] });
+  assert.equal(close.filter((f) => f.rule === 'xmx-limite').length, 1);
+  const room = rulesOf({ javacores: [{ id: 'j1', label: 'jc', javacore: { memory: { maxHeapBytes: 128 * MiB, containerLimitBytes: 256 * MiB } } }] });
+  assert.equal(room.filter((f) => f.rule === 'xmx-limite').length, 0);
+  // heap + native memory already in use (NMT) past the limit, even with -Xmx below 85%
+  const nmt = { label: 'nmt', facts: { heapReservedBytes: 180 * MiB, nonHeapCommittedBytes: 100 * MiB } };
+  const viaNmt = rulesOf({ nmt, gc: { label: 'gc', artifactId: 'g', summary: { containerLimitBytes: 256 * MiB } } });
+  assert.equal(viaNmt.filter((f) => f.rule === 'xmx-limite').length, 1);
+  // "no limit" (huge number) is not a limit
+  const unl = parseJavacore(jcText('512m', '9223372036854771712'));
+  const um = unl[0].javacore.memory;
+  assert.equal(um.containerLimitBytes, undefined);
+});
+
+test('rule cgroup-limite: the container reached or approached its limit; quiet otherwise', () => {
+  const hit = rulesOf({ javacores: [{ id: 'j1', label: 'jc', javacore: { memory: { containerLimitBytes: 256 * MiB, containerUsageBytes: 100 * MiB, containerLimitReached: 3 } } }] });
+  assert.equal(hit.filter((f) => f.rule === 'cgroup-limite').length, 1);
+  const calm = rulesOf({ javacores: [{ id: 'j1', label: 'jc', javacore: { memory: { containerLimitBytes: 256 * MiB, containerUsageBytes: 100 * MiB, containerLimitReached: 0, containerLimitApproached: 0 } } }] });
+  assert.equal(calm.filter((f) => f.rule === 'cgroup-limite').length, 0);
+});
+
+test('rules heap-perto-limite and gc-sobrecarga: from the GC log summary, with thresholds', () => {
+  const log = (floor, every) => Array.from({ length: 40 }, (_, i) => `[${(i * every).toFixed(3)}s][info][gc] GC(${i}) Pause Young (Normal) (G1 Evacuation Pause) 60M->${floor}M(64M) 2.000ms`).join('\n');
+  const tight = parseGcLog(log(52, 0.01), { artifactId: 'g', label: 'gc.log' });
+  assert.equal(tight.summary.recentFloorBytes, 52 * MiB);
+  const r1 = rulesOf({ gc: tight });
+  assert.equal(r1.filter((f) => f.rule === 'heap-perto-limite').length, 1);
+  assert.equal(r1.filter((f) => f.rule === 'gc-sobrecarga').length, 1);
+  const roomy = parseGcLog(log(20, 1), { artifactId: 'g', label: 'gc.log' });
+  const r2 = rulesOf({ gc: roomy });
+  assert.equal(r2.filter((f) => f.rule === 'heap-perto-limite').length, 0);
+  assert.equal(r2.filter((f) => f.rule === 'gc-sobrecarga').length, 0);
+  assert.ok(MEM_RULES.floorShareOfHeap < 52 / 64 && MEM_RULES.floorShareOfHeap > 20 / 64);
+});
+
+test('rule threads-crescem: thread count rising across dumps, with the group that grew; not for a stable count', () => {
+  const th = (n, prefix) => Array.from({ length: n }, (_, i) => ({ id: `${prefix}${i}`, name: `${prefix}-${i + 1}`, frames: [] }));
+  const s1 = { id: 's1', threads: [...th(30, 'http'), ...th(10, 'sender')] };
+  const s2 = { id: 's2', threads: [...th(30, 'http'), ...th(90, 'sender')] };
+  const cross = { samples: [{ id: 's1' }, { id: 's2' }], threadCounts: [40, 120] };
+  const f = memoryRules({ samples: [s1, s2], cross }).filter((x) => x.rule === 'threads-crescem');
+  assert.equal(f.length, 1);
+  assert.match(String(f[0].claim), /"sender" 10 → 90/);
+  const stable = memoryRules({ samples: [s1, s1], cross: { samples: [{ id: 's1' }, { id: 's1' }], threadCounts: [40, 45] } });
+  assert.equal(stable.filter((x) => x.rule === 'threads-crescem').length, 0);
+});

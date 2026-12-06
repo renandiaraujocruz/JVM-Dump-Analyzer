@@ -27,7 +27,14 @@ export function parseGcLog(text, { artifactId = 'a', label = 'GC log' } = {}) {
       pauseMs: Number(m[10]),
     });
   }
+  // Optional lines (JDK 17+ "-Xlog:gc*" / "-Xlog:os+container"): "Heap Max Capacity: 64M", "Memory Limit is: 268435456"
+  const cap = /Heap Max Capacity:\s*(\d+)([BKMG])/.exec(text);
+  const lim = /Memory Limit is:\s*(\d+)/.exec(text);
   const full = pauses.filter((p) => /Full/.test(p.kind));
+  // The floor of the last quarter of the log: lowest occupancy right after a GC, against the heap size then.
+  const recent = pauses.slice(-Math.max(1, Math.ceil(pauses.length / 4)));
+  const recentFloor = recent.length ? Math.min(...recent.map((p) => p.afterBytes)) : null;
+  const recentHeap = recent.length ? Math.max(...recent.map((p) => p.heapBytes)) : null;
   const total = pauses.reduce((s, p) => s + p.pauseMs, 0);
   const span = pauses.length > 1 && pauses[0].uptimeS != null ? Math.round((pauses[pauses.length - 1].uptimeS - pauses[0].uptimeS) * 1000) / 1000 : null;
   const last = pauses[pauses.length - 1] || null;
@@ -44,6 +51,9 @@ export function parseGcLog(text, { artifactId = 'a', label = 'GC log' } = {}) {
       lastAfterBytes: last ? last.afterBytes : null,
       lastHeapBytes: last ? last.heapBytes : null,
       floorsAfterFull: afterFull,
+      recentCount: recent.length, recentFloorBytes: recentFloor, recentHeapBytes: recentHeap,
+      heapMaxBytes: cap ? Number(cap[1]) * UNIT[cap[2]] : null,
+      containerLimitBytes: lim ? Number(lim[1]) : null,
     },
     capabilities: { pauses: pauses.length ? 'supported' : 'unavailable' },
     limits: [tr('Somente linhas "GC(n) Pause …" do log unificado. Logs JDK 8 (-XX:+PrintGCDetails) e ZGC/Shenandoah («Garbage Collection …») não são lidos.')],

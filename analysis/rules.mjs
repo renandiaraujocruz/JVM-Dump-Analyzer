@@ -309,6 +309,124 @@ export function runRules(ctx) {
       focus: { view: 'native' },
     }));
   }
+  out.push(...memoryRules(ctx));
+  return out;
+}
+
+// Thresholds of the memory and GC rules (also used by the tests).
+export const MEM_RULES = {
+  heapShareOfLimit: 0.85, // -Xmx above this share of the container limit leaves little room for native memory
+  floorShareOfHeap: 0.75, // lowest heap after GC (recent quarter of the log) above this share of the heap size
+  gcOverheadPct: 10, // GC pauses above this share of the log period
+  gcMinPauses: 20,
+  threadGrowthMin: 20, // thread count growth across thread dumps: at least this many threads…
+  threadGrowthShare: 0.25, // …and this share of the first count
+};
+
+/** Rules that cross memory sources: heap limit vs container limit, heap floor, GC overhead, thread growth. */
+export function memoryRules({ samples = [], cross, gc, nmt, javacores = [] }) {
+  const out = [];
+  const j9 = javacores[javacores.length - 1] || null;
+  const jm = (j9 && j9.javacore && j9.javacore.memory) || {};
+  const gs = gc && gc.summary ? gc.summary : {};
+  const nf = (nmt && nmt.facts) || {};
+
+  // Heap limit and container limit, each from the first source that has it.
+  const heapMax = jm.maxHeapBytes != null ? { bytes: jm.maxHeapBytes, src: tr`-Xmx na linha de comando do javacore "${j9.label}"`, ev: { kind: 'native', ref: 'javacore: -Xmx' } }
+    : nf.heapReservedBytes != null ? { bytes: nf.heapReservedBytes, src: tr`Java Heap reservado no NMT "${nmt.label}" (= -Xmx)`, ev: { kind: 'native', ref: 'Java Heap' } }
+      : gs.heapMaxBytes != null ? { bytes: gs.heapMaxBytes, src: tr`"Heap Max Capacity" no GC log "${gc.label}"`, ev: { kind: 'gc', ref: gc.label } } : null;
+  const limit = jm.containerLimitBytes != null ? { bytes: jm.containerLimitBytes, src: tr`limite de memória do cgroup no javacore "${j9.label}"`, ev: { kind: 'native', ref: 'cgroup: Memory Limit' } }
+    : gs.containerLimitBytes != null ? { bytes: gs.containerLimitBytes, src: tr`"Memory Limit is" no GC log "${gc.label}"`, ev: { kind: 'gc', ref: gc.label } } : null;
+  if (heapMax && limit) {
+    const share = heapMax.bytes / limit.bytes;
+    const nonHeap = nf.nonHeapCommittedBytes != null ? nf.nonHeapCommittedBytes : null;
+    const over = share >= 1;
+    const tight = !over && (share >= MEM_RULES.heapShareOfLimit || (nonHeap != null && heapMax.bytes + nonHeap > limit.bytes));
+    if (over || tight) {
+      const left = limit.bytes - heapMax.bytes;
+      out.push(mk('xmx-limite', 'heap-container', {
+        status: 'observação',
+        claim: over
+          ? tr`O heap pode crescer até ${fmtBytes(heapMax.bytes)}, mas o contêiner tem ${fmtBytes(limit.bytes)} de memória: o limite do heap sozinho é ${Math.round(share * 100)}% do limite do contêiner, antes de contar a memória nativa da JVM.`
+          : tr`O heap pode crescer até ${fmtBytes(heapMax.bytes)} (${Math.round(share * 100)}% do limite de ${fmtBytes(limit.bytes)} do contêiner); sobram ${fmtBytes(left)} para a memória nativa da JVM${nonHeap != null ? tr`, que hoje já usa ${fmtBytes(nonHeap)} (NMT)` : ''}.`,
+        evidence: [{ ...heapMax.ev, note: `${fmtBytes(heapMax.bytes)} — ${heapMax.src}` }, { ...limit.ev, note: `${fmtBytes(limit.bytes)} — ${limit.src}` }],
+        falsifier: tr('O limite do contêiner em produção é outro (o artefato foi coletado em outro ambiente), ou o heap nunca passa de uma fração do -Xmx durante toda a carga.'),
+        limits: [tr('-Xmx é o máximo que o heap pode crescer, não o uso atual: o kernel só mata o processo se heap + memória nativa realmente passarem do limite.'), tr('Quando o limite é atingido, o OOM killer encerra o processo sem OutOfMemoryError e sem heap dump.')],
+        nextStep: tr('Dimensione o -Xmx abaixo do limite do contêiner, deixando espaço para a memória nativa (threads, classes, JIT, GC, buffers diretos) — por exemplo -XX:MaxRAMPercentage=75 —, e confira a ocupação real com um GC log.'),
+        focus: { view: 'native' },
+      }));
+    }
+  }
+
+  // The container already reached (or approached) its memory limit (OpenJ9 javacore, cgroup section).
+  if (jm.containerLimitBytes != null && (jm.containerLimitReached > 0 || jm.containerLimitApproached > 0 || (jm.containerUsageBytes != null && jm.containerUsageBytes >= 0.9 * jm.containerLimitBytes))) {
+    const parts = [];
+    if (jm.containerLimitReached > 0) parts.push(tr`atingiu o limite ${jm.containerLimitReached} vez(es)`);
+    if (jm.containerLimitApproached > 0) parts.push(tr`chegou perto dele ${jm.containerLimitApproached} vez(es)`);
+    if (jm.containerUsageBytes != null) parts.push(tr`usa ${fmtBytes(jm.containerUsageBytes)} (${Math.round((jm.containerUsageBytes / jm.containerLimitBytes) * 100)}%)`);
+    out.push(mk('cgroup-limite', j9.id, {
+      status: 'observação',
+      claim: tr`O contêiner, com limite de ${fmtBytes(jm.containerLimitBytes)}, ${trAnd(parts)}, segundo o javacore "${j9.label}".`,
+      evidence: [{ kind: 'native', ref: 'cgroup: Memory Limit', snapshotId: j9.id }],
+      falsifier: tr('Um javacore posterior com os contadores zerados e o uso bem abaixo do limite.'),
+      limits: [tr('O uso do cgroup inclui o cache de arquivos do kernel, que pode ser liberado; os contadores são acumulados desde que o contêiner começou.')],
+      nextStep: tr('Compare o uso do contêiner com heap + memória nativa da JVM (Heap vs. nativo) e verifique se houve reinícios por OOM killer (exit code 137).'),
+      focus: { view: 'native' },
+    }));
+  }
+
+  // Heap floor close to the heap size: the live set barely fits.
+  if (gs.recentFloorBytes != null && gs.recentHeapBytes && gs.count >= MEM_RULES.gcMinPauses) {
+    const share = gs.recentFloorBytes / gs.recentHeapBytes;
+    if (share >= MEM_RULES.floorShareOfHeap) {
+      out.push(mk('heap-perto-limite', gc.artifactId, {
+        status: 'observação',
+        claim: tr`Nas últimas ${gs.recentCount} pausas do GC log, o heap nunca ficou abaixo de ${fmtBytes(gs.recentFloorBytes)} depois de um GC: ${Math.round(share * 100)}% do tamanho do heap (${fmtBytes(gs.recentHeapBytes)}). Sobra pouco espaço entre um GC e o próximo.`,
+        evidence: [{ kind: 'gc', ref: gc.label, note: tr`piso ${fmtBytes(gs.recentFloorBytes)} de ${fmtBytes(gs.recentHeapBytes)}` }],
+        falsifier: tr('Um período posterior do log com o piso bem mais baixo (pico de carga transitório), ou um heap maior em que o piso não acompanha o tamanho.'),
+        limits: [tr('O piso mede o que sobreviveu ao GC naquele momento; GCs jovens podem deixar lixo da geração velha ainda não coletado.'), tr('Um conjunto vivo grande pode ser legítimo (cache dimensionado); o problema é o pouco espaço livre.')],
+        nextStep: tr('Veja o gráfico em Heap vs. nativo; se o piso for estável, aumente o heap ou reduza o conjunto vivo (caches); se subir, investigue retenção com dois heap dumps.'),
+        focus: { view: 'native' },
+      }));
+    }
+  }
+
+  // Share of the log period spent in GC pauses.
+  if (gs.gcOverheadPct != null && gs.gcOverheadPct >= MEM_RULES.gcOverheadPct && gs.count >= MEM_RULES.gcMinPauses) {
+    out.push(mk('gc-sobrecarga', gc.artifactId, {
+      status: 'observação',
+      claim: tr`As pausas de GC somam ${gs.gcOverheadPct}% do período do log (${Math.round(gs.totalPauseMs)} ms em ${gs.spanS} s, ${gs.count} pausas).`,
+      evidence: [{ kind: 'gc', ref: gc.label, note: tr`${gs.count} pausas` }],
+      falsifier: tr('Um log mais longo, na mesma carga, com a sobrecarga bem menor (o trecho coletado era um pico).'),
+      limits: [tr('Conta só as pausas (stop-the-world); o trabalho concorrente do GC também consome CPU e não entra na conta.'), tr('Logs curtos exageram ou escondem a sobrecarga.')],
+      nextStep: tr('Veja se o piso do heap está perto do tamanho (heap pequeno para o conjunto vivo) ou se a alocação é muito alta; um perfil de alocação (JFR) mostra quem aloca.'),
+      focus: { view: 'native' },
+    }));
+  }
+
+  // Thread count growing across thread dumps (thread leak).
+  if (cross && cross.threadCounts && cross.threadCounts.length >= 2) {
+    const c = cross.threadCounts;
+    const rising = c.every((n, i) => !i || n >= c[i - 1]);
+    const delta = c[c.length - 1] - c[0];
+    if (rising && delta >= MEM_RULES.threadGrowthMin && delta >= c[0] * MEM_RULES.threadGrowthShare) {
+      const byId = new Map(samples.map((s) => [s.id, s]));
+      const first = byId.get(cross.samples[0].id);
+      const last = byId.get(cross.samples[cross.samples.length - 1].id);
+      const group = (s) => { const m = new Map(); for (const t of (s ? s.threads : [])) { const k = t.name.replace(/[-_#\s]*\d+$/, '') || t.name; m.set(k, (m.get(k) || 0) + 1); } return m; };
+      const g0 = group(first); const g1 = group(last);
+      const grew = [...g1].map(([k, n]) => ({ k, n0: g0.get(k) || 0, n })).filter((x) => x.n > x.n0).sort((a, b) => (b.n - b.n0) - (a.n - a.n0)).slice(0, 3);
+      out.push(mk('threads-crescem', cross.samples[cross.samples.length - 1].id, {
+        status: 'observação',
+        claim: tr`O número de threads subiu de ${c[0]} para ${c[c.length - 1]} em ${c.length} thread dumps (${c.join(' → ')})${grew.length ? tr`; o que mais cresceu: ${grew.map((x) => `"${x.k}" ${x.n0} → ${x.n}`).join(', ')}` : ''}.`,
+        evidence: grew.map((x) => ({ kind: 'thread', ref: x.k, snapshotId: last && last.id, note: `${x.n0} → ${x.n}` })),
+        falsifier: tr('Um thread dump posterior com o número de threads de volta ao inicial (pico de carga atendido por um pool que encolhe).'),
+        limits: [tr('Pools crescem legitimamente sob carga até o máximo configurado; vazamento é crescer sem parar.'), tr('Threads são agrupadas pelo nome sem o número final.')],
+        nextStep: tr('Abra Threads no último dump e filtre pelo nome que mais cresceu: veja quem cria essas threads (o fundo da stack) e se elas terminam. Um NMT em dois momentos mostra a memória das pilhas crescendo.'),
+        focus: { view: 'threads', snapshotId: last && last.id },
+      }));
+    }
+  }
   return out;
 }
 

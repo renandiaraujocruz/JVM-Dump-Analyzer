@@ -58,9 +58,26 @@ export function parseJavacore(text, { artifactId = 'a', label = 'javacore' } = {
       continue;
     }
     if (t === '1CIJAVAVERSION') { out.jvm = rest.trim(); continue; }
+    if (t === '2CIUSERARG') {
+      const a = rest.trim().split(/\s+/)[0] || '';
+      const mx = /^-Xmx(\d+)([kKmMgGtT]?)$/.exec(a) || /^-XX:MaxHeapSize=(\d+)([kKmMgGtT]?)$/.exec(a);
+      if (mx) out.memory.maxHeapBytes = Number(mx[1]) * ({ '': 1, k: 1024, m: 1024 ** 2, g: 1024 ** 3, t: 1024 ** 4 }[mx[2].toLowerCase()]);
+      const rp = /^-XX:MaxRAMPercentage=([\d.]+)$/.exec(a);
+      if (rp) out.memory.maxRamPercentage = Number(rp[1]);
+      continue;
+    }
     if (/^\dCICGRPINFO$/.test(t)) {
       const m = /^(.*?)\s*:\s*(.*)$/.exec(rest.trim());
       if (m && /memory|cpu|limit|usage|enabled|version|subsystem/i.test(m[1]) && !/[\\/]/.test(m[2])) out.cgroup.push({ key: m[1], value: m[2] });
+      if (m) {
+        const n = /^(\d+)(?:\s*bytes)?$/.exec(m[2].trim());
+        const big = n && Number(n[1]) >= 2 ** 62; // "no limit" is reported as a huge number
+        const k = m[1].trim().toLowerCase();
+        if (k === 'memory limit' && n && !big) out.memory.containerLimitBytes = Number(n[1]);
+        if (k === 'memory usage' && n) out.memory.containerUsageBytes = Number(n[1]);
+        if (k === 'reached memory limit count' && n) out.memory.containerLimitReached = Number(n[1]);
+        if (k === 'approached memory limit count' && n) out.memory.containerLimitApproached = Number(n[1]);
+      }
       continue;
     }
     if (t === '1STHEAPTOTAL') { out.memory.totalBytes = num(/(\d[\d,]*)/.exec(rest)[1]); continue; }

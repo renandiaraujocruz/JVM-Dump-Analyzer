@@ -183,6 +183,7 @@ export function buildModel({ caseDoc, results }) {
   const ruleFindings = runRules({
     samples: triageSamples, locks, cross, histCompare, profileId: effectiveProfile,
     poolCapacity: caseDoc.poolCapacity || {}, heap: heaps, gc, nmt, nmtCompare,
+    javacores: samples.filter((s) => s.javacore),
   });
   const userFindings = (caseDoc.findings || []).map((f) => ({ ...f }));
   // Rule findings dismissed by a human keep their id so the dismissal survives recomputation.

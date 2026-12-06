@@ -12,7 +12,7 @@ import { sanitizeName, maskText } from './mask.mjs';
 import { createQueue } from './queue.mjs';
 import * as P from './projection.mjs';
 import { detectFile, ADAPTERS } from '../analysis/detect.mjs';
-import { triageFile, isTriageType, isDeepType } from '../analysis/process.mjs';
+import { triageFile, isTriageType, isDeepType, TRIAGE_VERSION } from '../analysis/process.mjs';
 import { buildModel, threadRow, buildMatrix, buildFlame } from '../analysis/case-model.mjs';
 import { buildNativeView } from '../analysis/native-view.mjs';
 import { validateFinding, FINDING_STATUS } from '../analysis/findings.mjs';
@@ -254,7 +254,7 @@ export function createApp({ dataDir = defaultDataDir(), log = () => {}, engine =
       idn = await checkIdentity(d, a);
       const rev = idn.changed ? a.revision + 1 : a.revision;
       const r = await triageFile(idn.file, a);
-      await writeDoc(path.join(caseDir(caseId), 'results', aid, 'triage.json'), 'result', { artifactId: aid, revision: rev, ...r });
+      await writeDoc(path.join(caseDir(caseId), 'results', aid, 'triage.json'), 'result', { artifactId: aid, revision: rev, triageVersion: TRIAGE_VERSION, ...r });
     } catch (e) {
       status = 'error';
       error = { code: e.code || 'parse_error', message: String(e.message).slice(0, 500) };
@@ -355,10 +355,28 @@ export function createApp({ dataDir = defaultDataDir(), log = () => {}, engine =
   if (startQueue) queue.start();
 
   // ---------- model ----------
+  // Redoes, once, the triage stored by an older parser version, if the original can still be read.
+  async function refreshOldTriage(caseId, d) {
+    let redone = false;
+    for (const a of d.artifacts) {
+      if (a.status !== 'ready' || !isTriageType(a.type)) continue;
+      const file = path.join(caseDir(caseId), 'results', a.id, 'triage.json');
+      let tri = null;
+      try { tri = await readDoc(file, 'result', null); } catch { continue; }
+      if (!tri || tri.triageVersion === TRIAGE_VERSION) continue;
+      try { await fsp.access(artifactInput(d, a)); } catch { continue; } // keep the old result
+      const r = await runTriage(caseId, a.id);
+      log(`triagem refeita (versão ${TRIAGE_VERSION}) ${a.id}: ${r.status}`);
+      redone = true;
+    }
+    return redone;
+  }
+
   async function loadModel(caseId) {
-    const d = await readCase(caseId);
+    let d = await readCase(caseId);
     const c = cache.get(caseId);
     if (c && c.rev === d.rev) return { d, m: c.model };
+    if (await refreshOldTriage(caseId, d)) d = await readCase(caseId);
     const results = [];
     for (const a of d.artifacts) {
       const dir = path.join(caseDir(caseId), 'results', a.id);

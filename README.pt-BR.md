@@ -38,16 +38,21 @@ As regras em `analysis/rules.mjs` geram achados sozinhas. Cada um diz o que foi 
 15. **Piso após Full GC subindo**: o heap que sobra depois de cada Full GC aumenta continuamente, sinal clássico de vazamento (precisa de GC log).
 16. **Maior área de memória nativa** fora do heap Java (precisa de NMT).
 17. **Memória nativa crescendo** entre duas coletas de NMT (por exemplo Thread, Class/Metaspace ou Internal).
+18. **Heap perto do seu tamanho**: no último quarto do GC log, o heap nunca fica abaixo de 75% do seu tamanho depois de um GC, então sobra pouco espaço entre as coletas (precisa de GC log).
+19. **Sobrecarga de GC**: as pausas de GC somam 10% ou mais do período coberto pelo GC log.
+20. **Número de threads crescendo** entre thread dumps (em 20 threads e 25% ou mais), com os nomes de threads que mais cresceram. É candidato a vazamento de threads.
+21. **Vazamento de class loader**: aparece como memória nativa crescendo na categoria *Class* (achado 17), ao lado do número de classes carregadas em Heap vs. nativo.
+22. **`-Xmx` acima ou perto do limite do contêiner**: o heap pode crescer até 85% ou mais da memória do contêiner (ou heap + memória nativa já passam dela), então o kernel pode matar o processo sem OutOfMemoryError. O limite vem da seção cgroup do javacore ou do GC log (`-Xlog:os+container`); o `-Xmx`, do javacore, do NMT ou do GC log.
+23. **Contêiner no limite de memória**: os contadores do cgroup no javacore dizem que o contêiner atingiu ou chegou perto do limite, ou que o uso está em 90% ou mais dele (sem caso de exemplo: os contadores só mudam quando o limite é atingido).
 
 ### O que as vistas ajudam a investigar
 
 - **Quem retém memória e em qual código**: em "Da memória ao código" você segue objeto → frame → thread.
-- **Heap perto do limite**: compara heap em uso, comprometido e `-Xmx`, o que mostra risco de OutOfMemoryError.
+- **Heap perto do limite**: compara heap em uso, comprometido e `-Xmx`, e mostra o gráfico do heap antes e depois de cada GC.
 - **O processo cresce mas o heap não**: Heap vs. nativo separa o heap Java da memória nativa da JVM e mostra o que fica de fora (JNI, glibc).
 - **Sobrecarga de GC**: tempo em pausa, pausas longas e Full GCs frequentes.
-- **Vazamento de threads**: o número de threads cresce entre amostras ou coletas de NMT.
-- **Vazamento de classloader ou metaspace**: o número de classes carregadas cresce.
-- **`-Xmx` maior que o limite do contêiner**: a seção cgroup do javacore mostra o limite.
+- **Vazamentos de threads e de classloader**: contagens de threads e de classes carregadas lado a lado, nas amostras e nas coletas de NMT.
+- **Limites do contêiner**: a seção cgroup do javacore ao lado dos números do heap.
 - **Onde as threads se concentram**: flame graph e agrupamento por stack.
 - **Gargalos por papel de thread**: workers HTTP, executores e pools de JDBC, classificados pelos perfis de JBoss EAP, WebSphere, Spring Boot ou genérico.
 
