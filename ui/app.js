@@ -711,7 +711,7 @@ for (const el of document.querySelectorAll('[data-i18n-attr]')) for (const a of 
         { k: 'deep', label: _t('Aprofundar (MAT)'), help: 'art.deep', render: (a) => deepCell(a) },
         { k: 'act', label: _t('Ações'), help: 'art.actions', render: (a) => h('div', { class: 'cell-actions' },
           ['hprof', 'phd'].includes(a.type) ? null : h('button', { type: 'button', onclick: () => analyze([a.id], 'triagem'), text: _t('Reprocessar') }),
-          h('button', { type: 'button', onclick: () => requestDiscard(a.id), text: _t('Descartar…') })) },
+          h('button', { type: 'button', onclick: () => requestDiscard(a.id), text: _t('Descartar') })) },
       ], rows,
     }) : h('p', { class: 'empty', text: _t('Nenhum artefato ainda.') });
     return [

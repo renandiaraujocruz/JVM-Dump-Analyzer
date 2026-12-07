@@ -110,7 +110,6 @@
  "Aprofundar (MAT)": "Deep analysis (MAT)",
  "Ações": "Actions",
  "Reprocessar": "Reprocess",
- "Descartar…": "Discard…",
  "Nenhum artefato ainda.": "No artifacts yet.",
  "1 · Artefatos": "1 · Artifacts",
  "Anexe os arquivos do problema. Formatos de texto passam pela triagem na hora; heap dumps precisam de \"Aprofundar\", usando o motor configurado, e podem levar minutos.": "Attach the files for the problem. Text formats are triaged right away; heap dumps need \"Deep analysis\", which uses the configured engine and can take minutes.",
