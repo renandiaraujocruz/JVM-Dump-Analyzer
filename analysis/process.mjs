@@ -15,7 +15,8 @@ export const TEXT_LIMIT = 512 * 1024 * 1024;
 // (when the original is still reachable) the next time the case is opened.
 // 2: javacore -Xmx / cgroup figures, GC log recent floor / heap max / container limit.
 // 4: MAT report sections carry text and table blocks.
-export const TRIAGE_VERSION = 6; // 4..6: MAT report sections carry table blocks and page titles (heap/mat-report.mjs MAT_REPORT_VERSION).
+// 7: GC log carries its format (unified / jdk8) and the new limits text.
+export const TRIAGE_VERSION = 7; // 4..6: MAT report sections carry table blocks and page titles (heap/mat-report.mjs MAT_REPORT_VERSION).
 
 export function parseText(type, text, { artifactId, label, time = null }) {
   switch (type) {
