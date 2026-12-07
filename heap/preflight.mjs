@@ -6,14 +6,18 @@ import { tr } from '../i18n/server.mjs';
 const GiB = 1024 ** 3;
 const MiB = 1024 ** 2;
 
-export async function preflight({ dumpBytes, workDir, docker, settings = {}, native = false }) {
+// matMode "completo" also runs MAT's standard reports: on a 1.7 GB JBoss dump (2,900 class loaders) Top Components did
+// not finish in 35 min with Xmx 2g (1.2x the dump) and the whole run took 19 min with 8g. Hence the larger suggestion.
+export const XMX_FACTOR = { rapido: 1.2, completo: 2.5 };
+
+export async function preflight({ dumpBytes, workDir, docker, settings = {}, native = false, matMode = 'rapido' }) {
   const checks = [];
   let freeDisk = null;
   try { const s = await fs.statfs(workDir); freeDisk = Number(s.bavail) * Number(s.bsize); } catch { /* unsupported */ }
   // MAT indexes are roughly 0.3–0.6× the dump; the report and copies are small.
   const needDisk = Math.ceil(dumpBytes * 0.7) + 200 * MiB;
   checks.push({ id: 'disk', label: tr('Disco livre no workspace'), need: needDisk, have: freeDisk, ok: freeDisk == null || freeDisk >= needDisk });
-  const suggested = Math.max(1 * GiB, Math.ceil((dumpBytes * 1.2) / GiB) * GiB);
+  const suggested = Math.max(1 * GiB, Math.ceil((dumpBytes * (XMX_FACTOR[matMode] || XMX_FACTOR.rapido)) / GiB) * GiB);
   const xmxBytes = settings.xmxGiB ? settings.xmxGiB * GiB : suggested;
   const memLimit = xmxBytes + 768 * MiB;
   const dockerMem = docker && docker.memTotal ? docker.memTotal : null;

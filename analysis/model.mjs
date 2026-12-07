@@ -9,8 +9,13 @@ export const IDLE_MARKERS = [
   'SynchronousQueue', 'ArrayBlockingQueue.take', 'DelayedWorkQueue.take', 'LinkedTransferQueue',
   'ForkJoinPool.awaitWork', 'EPoll.wait', 'EPollArrayWrapper.epollWait',
   'WindowsSelectorImpl', 'KQueue.poll', 'SelectorImpl.select', 'ServerSocketChannelImpl.accept',
-  'Socket.accept', 'ReferenceQueue.remove', 'Reference.waitForReferencePendingList',
+  'Socket.accept', 'socketAccept', 'ReferenceQueue.remove', 'Reference.waitForReferencePendingList',
   'TaskQueue.take', 'CleanerImpl.run',
+];
+// Idle only right below the wait (top 3 frames): the same frames sit at the bottom of a thread running a task.
+export const IDLE_TOP_MARKERS = [
+  'TimerThread.mainLoop', // java.util.Timer waiting for its next task
+  'EnhancedQueueExecutor$ThreadBody.run', // JBoss/WildFly (jboss-threads) pool worker waiting for a task
 ];
 
 export function poolOf(name) {
@@ -46,13 +51,31 @@ export function parseFrame(raw) {
 
 export function isInternal(t) { return !t.frames.length; }
 
-export function isIdle(t) {
+/**
+ * contended: addresses some thread of the same sample waits for (see markIdleByContention). Without it, any held
+ * monitor keeps the thread out of "idle" (a single thread seen alone).
+ */
+export function isIdle(t, contended) {
   // Object.wait() releases the monitor, though jstack still prints "- locked" for the synchronized frame.
   const released = t.waitingOn ? normAddr(t.waitingOn.addr) : null;
   const held = (t.locked || []).filter((l) => normAddr(l.addr) !== released);
-  if (held.length || t.waitingToLock) return false;
+  if (t.waitingToLock) return false;
+  if (contended ? held.some((l) => contended.has(normAddr(l.addr))) : held.length) return false;
   const head = t.frames.slice(0, 8).map((f) => f.raw).join(' ');
-  return IDLE_MARKERS.some((m) => head.includes(m));
+  const top = t.frames.slice(0, 3).map((f) => f.raw).join(' ');
+  return IDLE_MARKERS.some((m) => head.includes(m)) || IDLE_TOP_MARKERS.some((m) => top.includes(m));
+}
+
+/**
+ * Second pass over a whole sample: a held monitor only keeps a thread out of "idle" when another thread waits for it.
+ * NIO selectors always hold their own monitors (lockAndDoSelect) and, on JDK 8, a TimerThread in Object.wait() prints
+ * "- locked" without "- waiting on"; counting every held lock made idle selectors, acceptors and timers look stuck.
+ */
+export function markIdleByContention(threads) {
+  const contended = new Set();
+  for (const t of threads) for (const w of [t.waitingToLock, t.parkedOn]) if (w && normAddr(w.addr)) contended.add(normAddr(w.addr));
+  for (const t of threads) if (!t.internal) t.idle = isIdle(t, contended);
+  return threads;
 }
 
 export function normAddr(s) {
@@ -97,5 +120,7 @@ export function assignHomonyms(threads) {
     seen.set(t.name, n + 1);
   }
   for (const t of threads) t.homonyms = seen.get(t.name);
+  // Every adapter calls this once per sample, after finishThread: the place for sample-wide passes.
+  markIdleByContention(threads);
   return threads;
 }

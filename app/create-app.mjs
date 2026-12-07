@@ -24,9 +24,12 @@ import * as dockerEngine from '../heap/runner-docker.mjs';
 import { runNativePhd } from '../heap/runner-jdmpview.mjs';
 import { preflight } from '../heap/preflight.mjs';
 import { buildHprofResult, buildPhdResult } from '../heap/analyzer.mjs';
+import { parseMatReportZip, redactValueLabels } from '../heap/mat-report.mjs';
+import { validateOql, oqlHints, parseOqlCsv, oqlCellForAgent, knownClassSet, OQL_EXAMPLES } from '../heap/oql.mjs';
 import { createAssistance } from './assistance.mjs';
 import { tr, reviveDeep, src, setDefaultLocale, SOURCE_LOCALE, LOCALES } from '../i18n/server.mjs';
 
+export const MAT_MODES = ['rapido', 'completo'];
 export class AppError extends Error { constructor(code, message) { super(message); this.code = code; } }
 const fail = (code, msg) => { throw new AppError(code, msg); };
 
@@ -269,8 +272,9 @@ export function createApp({ dataDir = defaultDataDir(), log = () => {}, engine =
     return { artifactId: aid, status, error };
   }
 
-  async function analyze(caseId, { artifactIds, level = 'triagem', force = false } = {}) {
+  async function analyze(caseId, { artifactIds, level = 'triagem', force = false, matMode = 'rapido' } = {}) {
     if (!['triagem', 'aprofundar'].includes(level)) fail('invalid_input', tr('level deve ser "triagem" ou "aprofundar"'));
+    if (!MAT_MODES.includes(matMode)) fail('invalid_input', tr('matMode deve ser "rapido" ou "completo"'));
     const d = await readCase(caseId);
     const ids = artifactIds && artifactIds.length ? artifactIds : d.artifacts.map((a) => a.id);
     const out = [];
@@ -280,7 +284,7 @@ export function createApp({ dataDir = defaultDataDir(), log = () => {}, engine =
       if (isTriageType(a.type)) out.push(await runTriage(caseId, id));
       else if (isDeepType(a.type)) {
         if (level !== 'aprofundar') { out.push({ artifactId: id, status: 'needs_deep', message: tr('heap dump: use level "aprofundar" (executa o MAT; pode levar minutos)') }); continue; }
-        out.push(await enqueueDeep(caseId, a, force));
+        out.push(await enqueueDeep(caseId, a, force, matMode));
       } else out.push({ artifactId: id, status: 'unsupported', message: ADAPTERS[a.type]?.reason || tr('sem analisador') });
     }
     return out;
@@ -294,44 +298,170 @@ export function createApp({ dataDir = defaultDataDir(), log = () => {}, engine =
     return v;
   }
 
-  async function deepPlan(caseId, a, native = false) {
+  async function deepPlan(caseId, a, native = false, matMode = 'rapido') {
     const d = await readCase(caseId);
     const docker = native ? null : await dockerInfoCached();
     const workDir = caseDir(caseId);
-    const pf = await preflight({ dumpBytes: a.size, workDir, docker, settings: await getSettings(), native });
+    const pf = await preflight({ dumpBytes: a.size, workDir, docker, settings: await getSettings(), native, matMode });
     return { d, docker, pf };
   }
 
-  async function enqueueDeep(caseId, a, force) {
+  async function enqueueDeep(caseId, a, force, matMode = 'rapido') {
     const settings = await getSettings();
     const nativePath = a.type === 'phd' ? settings.jdmpviewPath : null;
-    const { docker, pf } = await deepPlan(caseId, a, !!nativePath);
+    const { docker, pf } = await deepPlan(caseId, a, !!nativePath, a.type === 'hprof' ? matMode : 'rapido');
     if (!nativePath && !docker.available) return { artifactId: a.id, status: 'blocked', error: { code: 'engine_unavailable', message: docker.reason }, preflight: pf };
     if (!nativePath && !engine.contextReady()) return { artifactId: a.id, status: 'blocked', error: { code: 'engine_missing', message: tr('Motor de heap não instalado (faltam os arquivos de heap/docker).') }, preflight: pf };
     if (!pf.ok) return { artifactId: a.id, status: 'blocked', error: { code: 'preflight', message: tr('Fora do orçamento de disco/memória; veja os números do preflight.') }, preflight: pf };
     const params = nativePath ? { engine: 'jdmpview-native', executable: nativePath } : { engine: 'docker-mat-1.17', xmx: pf.xmx };
+    // "rapido" keeps the params of earlier versions, so a deep analysis already done is still reused.
+    if (a.type === 'hprof' && matMode === 'completo') params.matMode = 'completo';
     const { job, reused } = await queue.enqueue({ caseId, artifactId: a.id, revision: a.revision, kind: a.type, params, force });
     return { artifactId: a.id, status: job.state, jobId: job.id, reused, preflight: pf };
   }
 
+  // MAT writes its indexes next to the dump (<name>.index, <name>.a2s.index, ..., <name>.threads). When the dump's
+  // folder already has them (MAT run by hand, or by another tool) and they are newer than the dump, they are copied
+  // into work/ as heap.* and MAT skips the parse (minutes on dumps of a few GiB). Returns where they came from.
+  async function seedMatIndexes(file, workDir) {
+    await fsp.mkdir(workDir, { recursive: true });
+    if (fs.existsSync(path.join(workDir, 'heap.index'))) return 'previous';
+    const dir = path.dirname(file);
+    const prefix = path.basename(file).replace(/\.[^.]+$/, '') + '.';
+    let st;
+    try { st = await fsp.stat(path.join(dir, prefix + 'index')); } catch { return null; }
+    const dump = await fsp.stat(file);
+    if (st.mtimeMs < dump.mtimeMs) return null;
+    let names;
+    try { names = (await fsp.readdir(dir)).filter((n) => n.startsWith(prefix) && (/^[\w.]*index$/.test(n.slice(prefix.length)) || n.slice(prefix.length) === 'threads')); } catch { return null; }
+    try {
+      for (const n of names) {
+        const dest = path.join(workDir, 'heap.' + n.slice(prefix.length));
+        await fsp.copyFile(path.join(dir, n), dest);
+        const s2 = await fsp.stat(path.join(dir, n));
+        await fsp.utimes(dest, s2.atime, s2.mtime);
+      }
+    } catch (e) {
+      log(`índices do MAT não copiados: ${e.message}`);
+      for (const n of names) await fsp.rm(path.join(workDir, 'heap.' + n.slice(prefix.length)), { force: true });
+      return null;
+    }
+    return names.length ? 'source' : null;
+  }
+
+  async function readMatReports(dir, warnings) {
+    let names = [];
+    try { names = (await fsp.readdir(dir)).filter((n) => n.endsWith('.zip')).sort(); } catch { return []; }
+    const out = [];
+    for (const n of names) {
+      try { out.push(parseMatReportZip(await fsp.readFile(path.join(dir, n)), { fileName: n })); } catch (e) { warnings.push({ code: 'mat_report', text: tr`relatório ${n} ilegível: ${e.message}` }); }
+    }
+    return out;
+  }
+
+  // ---------- OQL ----------
+  function oqlDir(caseId, job) { return safeJoin(caseDir(caseId), 'work', job.artifactId, `r${job.revision}`, 'oql', job.id); }
+  function pickOqlArtifact(d, artifactId) {
+    const hs = d.artifacts.filter((a) => a.type === 'hprof' && a.deepAt);
+    const a = artifactId ? hs.find((x) => x.id === artifactId) : hs[hs.length - 1];
+    if (!a) fail('invalid_input', artifactId ? tr('artefato não é um HPROF já aprofundado') : tr('nenhum HPROF aprofundado no caso: aprofunde o heap dump antes de consultar com OQL'));
+    return a;
+  }
+  async function runOql(caseId, { artifactId, query, force = false } = {}, by = 'usuário') {
+    const q = validateOql(query);
+    const d = await readCase(caseId);
+    const a = pickOqlArtifact(d, artifactId);
+    const docker = await dockerInfoCached();
+    if (!docker.available) fail('engine_unavailable', docker.reason);
+    if (!fs.existsSync(path.join(caseDir(caseId), 'work', a.id, `r${a.revision}`, 'work', 'heap.index'))) fail('invalid_input', tr('os índices do MAT deste heap não estão mais na pasta de trabalho: aprofunde de novo'));
+    const { pf } = await deepPlan(caseId, a, false);
+    const { job, reused } = await queue.enqueue({ caseId, artifactId: a.id, revision: a.revision, kind: 'oql', params: { engine: 'docker-mat-1.17', xmx: pf.xmx, query: q }, force });
+    if (!reused) await audit(caseDir(caseId), 'oql', { by, artifactId: a.id, jobId: job.id, chars: q.length });
+    return { jobId: job.id, state: job.state, reused, artifactId: a.id, hints: oqlHints(q) };
+  }
+  async function executeOql(job, { signal, progress }) {
+    const d = await readCase(job.caseId);
+    const a = d.artifacts.find((x) => x.id === job.artifactId);
+    if (!a) throw new AppError('not_found', 'artefato removido');
+    const { file, changed } = await checkIdentity(d, a);
+    if (changed) throw new AppError('source_changed', tr('o arquivo original mudou desde que foi anexado; reanexe'));
+    const rev = path.join(caseDir(job.caseId), 'work', a.id, `r${job.revision}`);
+    const dir = oqlDir(job.caseId, job);
+    await fsp.rm(dir, { recursive: true, force: true });
+    await fsp.mkdir(dir, { recursive: true });
+    await fsp.writeFile(path.join(dir, 'query.txt'), job.params.query, 'utf8');
+    const { pf } = await deepPlan(job.caseId, a, false);
+    const onLine = (l) => { if (/^JDA-PHASE oql/.test(l)) progress({ phase: tr('MAT: executando a consulta OQL'), since: new Date().toISOString() }); };
+    const t0 = Date.now();
+    const r = await engine.runEngine({ jobId: job.id, kind: 'oql', inputPath: file, outDir: rev, xmx: job.params.xmx || pf.xmx, memLimitBytes: pf.memLimitBytes, signal, onLine, extraArgs: [job.id] });
+    await fsp.writeFile(path.join(dir, 'meta.json'), JSON.stringify({ durationMs: Date.now() - t0, warnings: r.warnings || [] }));
+    // Keeps the 20 most recent queries of this heap.
+    const all = (await fsp.readdir(path.dirname(dir), { withFileTypes: true })).filter((e) => e.isDirectory()).map((e) => e.name);
+    if (all.length > 20) {
+      const st = await Promise.all(all.map(async (n) => [n, (await fsp.stat(path.join(path.dirname(dir), n))).mtimeMs]));
+      for (const [n] of st.sort((x, y) => y[1] - x[1]).slice(20)) await fsp.rm(path.join(path.dirname(dir), n), { recursive: true, force: true });
+    }
+    return { durationMs: Date.now() - t0 };
+  }
+  /** Without jobId: the case's OQL queries. With jobId: that query's result (forAgent: projection without free text). */
+  async function getOql(caseId, { jobId, page: pg = 1, pageSize = 100, forAgent = false } = {}) {
+    const jobs = (await queue.list()).filter((j) => j.caseId === caseId && j.kind === 'oql');
+    const row = (j) => ({ jobId: j.id, artifactId: j.artifactId, state: j.state, query: j.params.query, createdAt: j.createdAt, finishedAt: j.finishedAt || null, error: j.error || null, progress: j.progress });
+    if (!jobId) return { examples: OQL_EXAMPLES, queries: jobs.map(row).reverse().slice(0, 50) };
+    const j = jobs.find((x) => x.id === jobId);
+    if (!j) fail('not_found', tr`consulta ${jobId} não encontrada`);
+    const out = { ...row(j), hints: oqlHints(j.params.query) };
+    if (j.state !== 'done') return out;
+    const dir = oqlDir(caseId, j);
+    let csv = null;
+    try { csv = await fsp.readFile(path.join(dir, 'result.csv'), 'utf8'); } catch { /* no result */ }
+    try { out.durationMs = JSON.parse(await fsp.readFile(path.join(dir, 'meta.json'), 'utf8')).durationMs; } catch { /* old */ }
+    if (csv == null) {
+      let err = '';
+      try { err = await fsp.readFile(path.join(dir, 'error.txt'), 'utf8'); } catch { /* none */ }
+      if (!fs.existsSync(dir)) return { ...out, columns: [], rows: [], total: 0, note: tr('resultado removido (só as 20 consultas mais recentes de cada heap são mantidas); execute de novo') };
+      return { ...out, columns: [], rows: [], total: 0, note: tr('A consulta não produziu tabela.'), mat: forAgent ? undefined : maskText(err).split('\n').filter(Boolean).slice(0, 8) };
+    }
+    const t = parseOqlCsv(csv);
+    let rows = t.rows;
+    if (forAgent) {
+      const { m } = await loadModel(caseId);
+      const known = knownClassSet(m.heaps.flatMap((h) => [...(h.histogram || []).map((r) => r.cls), ...(h.dominators || []).map((x) => x.cls)]));
+      rows = rows.map((r) => r.map((c) => oqlCellForAgent(c, known)));
+    }
+    const size = Math.min(Math.max(1, Number(pageSize) || 100), 500);
+    const p = Math.max(1, Number(pg) || 1);
+    return { ...out, columns: t.columns, total: t.total, truncated: t.truncated, page: p, pageSize: size, rows: rows.slice((p - 1) * size, p * size),
+      ...(forAgent ? { note: tr('Projeção do agente: só números, endereços e nomes de classe que o heap lista; os demais valores ficam no canvas.') } : {}) };
+  }
+
   async function executeJob(job, { signal, progress }) {
+    if (job.kind === 'oql') return executeOql(job, { signal, progress });
     const d = await readCase(job.caseId);
     const a = d.artifacts.find((x) => x.id === job.artifactId);
     if (!a) throw new AppError('not_found', 'artefato removido');
     const { file, changed } = await checkIdentity(d, a);
     if (changed) throw new AppError('source_changed', tr('o arquivo original mudou desde que foi anexado; reanexe'));
     const outDir = safeJoin(caseDir(job.caseId), 'work', a.id, `r${job.revision}`);
-    await fsp.rm(outDir, { recursive: true, force: true });
+    // The MAT indexes (work/) stay between jobs of the same revision: a later "completo" run or an OQL query skips the parse.
     await fsp.mkdir(outDir, { recursive: true });
+    for (const e of await fsp.readdir(outDir)) if (e !== 'work' && e !== 'oql') await fsp.rm(path.join(outDir, e), { recursive: true, force: true });
+    const reusedIndexes = a.type === 'hprof' ? await seedMatIndexes(file, path.join(outDir, 'work')) : null;
+    const matMode = job.params.matMode === 'completo' ? 'completo' : 'rapido';
     const native = job.kind === 'phd' && job.params.engine === 'jdmpview-native';
-    const { pf } = await deepPlan(job.caseId, a, native);
-    const phases = { parse: tr('MAT: indexando o heap e gerando relatórios'), locals: tr('MAT: medindo objetos referenciados por frames'), jdmpview: tr('jdmpview: lendo o PHD (ranking de classes)'), 'build-image': tr('preparando a imagem do motor (primeira vez: baixa o MAT)') };
+    const { pf } = await deepPlan(job.caseId, a, native, job.params.matMode === 'completo' ? 'completo' : 'rapido');
+    const phases = { parse: tr('MAT: indexando o heap e gerando relatórios'), 'parse-reuse': tr('MAT: reaproveitando os índices existentes e gerando relatórios'), reports: tr('MAT: gerando os relatórios padrão (Leak Suspects, System Overview, Top Components)'), locals: tr('MAT: medindo objetos referenciados por frames'), jdmpview: tr('jdmpview: lendo o PHD (ranking de classes)'), 'build-image': tr('preparando a imagem do motor (primeira vez: baixa o MAT)') };
     const t0 = Date.now();
     const onLine = (l) => { const m = /^JDA-PHASE (\S+)/.exec(l); if (m) progress({ phase: phases[m[1]] || m[1], since: new Date().toISOString() }); };
     const r = native
       ? await nativePhd({ executable: job.params.executable, inputPath: file, outDir, signal, onLine })
-      : await engine.runEngine({ jobId: job.id, kind: a.type, inputPath: file, outDir, xmx: job.params.xmx || pf.xmx, memLimitBytes: pf.memLimitBytes, signal, onLine });
+      : await engine.runEngine({ jobId: job.id, kind: a.type, inputPath: file, outDir, xmx: job.params.xmx || pf.xmx, memLimitBytes: pf.memLimitBytes, signal, onLine, extraArgs: a.type === 'hprof' ? [matMode] : [] });
     const heap = a.type === 'phd' ? await buildPhdResult(outDir) : await buildHprofResult(outDir);
+    if (a.type === 'hprof') {
+      heap.matMode = matMode;
+      heap.reusedIndexes = reusedIndexes;
+      heap.matReports = await readMatReports(path.join(outDir, 'reports'), heap.warnings);
+    }
     heap.warnings.push(...(r.warnings || []).map((w) => ({ code: 'engine_warn', text: w })));
     heap.durationMs = Date.now() - t0;
     await writeDoc(path.join(caseDir(job.caseId), 'results', a.id, 'heap.json'), 'result', { artifactId: a.id, revision: job.revision, heap });
@@ -400,9 +530,9 @@ export function createApp({ dataDir = defaultDataDir(), log = () => {}, engine =
     const d = await readCase(caseId);
     const jobs = (await queue.list()).filter((j) => j.caseId === caseId);
     const artifacts = d.artifacts.map((a) => {
-      const js = jobs.filter((j) => j.artifactId === a.id);
+      const js = jobs.filter((j) => j.artifactId === a.id && j.kind !== 'oql');
       const last = js[js.length - 1];
-      return { ...a, deep: last ? { state: last.state, jobId: last.id, progress: last.progress, error: last.error || null, startedAt: last.startedAt || null, finishedAt: last.finishedAt || null } : null };
+      return { ...a, deep: last ? { state: last.state, jobId: last.id, matMode: last.params?.matMode || (a.type === 'hprof' ? 'rapido' : null), progress: last.progress, error: last.error || null, startedAt: last.startedAt || null, finishedAt: last.finishedAt || null } : null };
     });
     return { caseId, title: d.title, rev: d.rev, artifacts, jobs: jobs.map((j) => ({ id: j.id, artifactId: j.artifactId, state: j.state, progress: j.progress, error: j.error || null, createdAt: j.createdAt })), sizeBytes: await dirSize(caseDir(caseId)), pendingDiscards: d.pendingDiscards || [] };
   }
@@ -540,7 +670,17 @@ export function createApp({ dataDir = defaultDataDir(), log = () => {}, engine =
         return { kind, rows: heap.suspects.map((s) => ({ title: s.title, hasPath: !!s.path })), note: tr('O texto dos caminhos fica só no canvas (pode conter nomes internos); aqui vão apenas os títulos.') };
       }
       case 'native': return { kind, ...buildNativeView(m, { name: sanitizeName, forAgent: true }) };
-      default: fail('invalid_input', 'kind deve ser threads | stacks | locks | classes | findings | dominators | objects | links | paths | native');
+      case 'matreport': {
+        // Agent projection: sections that may quote the command line, system properties or String contents
+        // (sensitive) go with the title only; the others with their masked text.
+        const reps = m.matReports || [];
+        if (!reps.length) return { kind, total: 0, rows: [], note: tr('nenhum relatório do MAT no caso (anexe o zip do relatório ou aprofunde no modo completo)') };
+        let rows = reps.flatMap((r) => r.sections.map((s, i) => ({ report: sanitizeName(r.label), reportKind: r.kind, section: i, title: s.title, status: s.status, page: s.page, sensitive: s.sensitive, text: s.sensitive ? null : redactValueLabels(s.text), truncated: s.truncated })));
+        if (f.type) rows = rows.filter((x) => x.reportKind === f.type);
+        if (f.q) { const q = String(f.q).toLowerCase().slice(0, 200); rows = rows.filter((x) => x.title.toLowerCase().includes(q) || (x.text || '').toLowerCase().includes(q)); }
+        return { kind, reports: reps.map((r) => ({ label: sanitizeName(r.label), kind: r.kind, title: r.title, source: r.source, sections: r.sections.length, suspects: r.suspects.map((s) => s.title), truncated: r.truncated })), ...page(rows, input) };
+      }
+      default: fail('invalid_input', 'kind deve ser threads | stacks | locks | classes | findings | dominators | objects | links | paths | native | matreport');
     }
   }
 
@@ -782,6 +922,11 @@ export function createApp({ dataDir = defaultDataDir(), log = () => {}, engine =
     const { m } = await loadModel(caseId);
     return buildNativeView(m, { name: sanitizeName });
   }
+  // MAT reports (imported zips and the "completo" mode): the page gets every section, sensitive ones included (masked).
+  async function uiMatReports(caseId) {
+    const { m } = await loadModel(caseId);
+    return (m.matReports || []).map((r) => ({ artifactId: r.artifactId, label: sanitizeName(r.label), source: r.source, kind: r.kind, kindLabel: r.kindLabel, title: r.title, pages: r.pages, truncated: r.truncated, suspects: r.suspects, sections: r.sections }));
+  }
   async function uiHeap(caseId) {
     const { m } = await loadModel(caseId);
     const h = m.heaps[m.heaps.length - 1];
@@ -816,7 +961,7 @@ export function createApp({ dataDir = defaultDataDir(), log = () => {}, engine =
     dataDir, events, getSettings, updateSettings, getSettingsView, updateSettingsView, browse, createCase, listCases, readCase, configureCase,
     addArtifactByPath, addArtifactUpload, getArtifact, analyze, status, query, getThread, getOverview,
     addFinding, reviewFinding, getInstance, setInstance, focus, requestDiscard, cancelDiscard, executeDiscard,
-    exportEvidence, reveal, uiMatrix, uiFlame, uiLockGraph, uiNative, uiHeap, health, loadModel,
+    exportEvidence, reveal, uiMatrix, uiFlame, uiLockGraph, uiNative, uiHeap, uiMatReports, runOql, getOql, health, loadModel,
     getAssistance: assistance.read, askAgent: assistance.ask, presentAnswer: assistance.present,
     agentAvailable: typeof sendToAgent === 'function',
     readAudit: (caseId) => readAudit(caseDir(caseId)), cancelJob: (id) => queue.cancel(id), queue,

@@ -123,6 +123,7 @@ export function buildModel({ caseDoc, results }) {
   const gcs = [];
   const nmts = [];
   const heaps = [];
+  const matReports = [];
   const coverage = [];
   results.forEach((r, order) => {
     const a = r.artifact;
@@ -142,8 +143,10 @@ export function buildModel({ caseDoc, results }) {
     if (r.histogram) { r.histogram._order = order; histograms.push(r.histogram); Object.assign(cov.capabilities, r.histogram.capabilities); cov.counts.classes = r.histogram.rows.length; }
     if (r.gc) { gcs.push(r.gc); Object.assign(cov.capabilities, r.gc.capabilities); cov.counts.pauses = r.gc.pauses.length; }
     if (r.nmt) { nmts.push({ ...r.nmt, _order: order, _mtime: a.mtimeMs ?? null }); Object.assign(cov.capabilities, r.nmt.capabilities); }
+    if (r.matReport) { matReports.push({ ...r.matReport, artifactId: a.id, label: a.label, source: 'import' }); cov.counts.sections = r.matReport.sections.length; }
     if (r.heap) {
       heaps.push({ ...r.heap, artifactId: a.id, label: a.label });
+      for (const rep of r.heap.matReports || []) matReports.push({ ...rep, artifactId: a.id, label: a.label, source: 'deep' });
       Object.assign(cov.capabilities, r.heap.capabilities || {});
       cov.warnings.push(...(r.heap.warnings || []));
       cov.counts.classes = (r.heap.histogram || []).length;
@@ -195,7 +198,7 @@ export function buildModel({ caseDoc, results }) {
   const findings = [...ruleFindings, ...userFindings];
   const model = {
     caseId: caseDoc.id, profile: { chosen: profileId, effective: effectiveProfile, suggestions },
-    samples, histograms, histCompare, gc, nmt, nmts, nmtCompare, heaps, locks, cross, coverage, findings,
+    samples, histograms, histCompare, gc, nmt, nmts, nmtCompare, heaps, matReports, locks, cross, coverage, findings,
   };
   model.overview = buildOverview(model);
   return model;
@@ -211,6 +214,7 @@ export function buildOverview(m) {
     know.push(tr`${m.samples.length} amostra(s) de threads, ${totalThreads} threads no total (${m.samples.map((s) => s.threads.length).join(' / ')} por amostra).`);
   }
   for (const h of m.histograms) know.push(tr`Histograma "${h.label}": ${h.rows.length} classes, ${fmtBytes(h.total.bytes)} rasos.`);
+  for (const rp of m.matReports || []) know.push(tr`Relatório do MAT "${rp.label}" (${rp.kindLabel}): ${rp.sections.length} seções${rp.suspects.length ? tr`, ${rp.suspects.length} suspeito(s) de vazamento` : ''}${rp.truncated ? tr(' (truncado)') : ''}.`);
   for (const h of m.heaps) if (h.summary) know.push(tr`Heap "${h.label}": ${fmtBytes(h.summary.usedBytes)} em ${h.summary.objects ?? '?'} objetos${h.summary.retainedAvailable ? '' : tr(' (sem retido)')}.`);
   const active = m.findings.filter((f) => f.status !== 'descartado');
   for (const f of active.filter((x) => x.status === 'observação' || x.status === 'confirmado').slice(0, 8)) know.push({ text: f.claim, findingId: f.id });

@@ -21,12 +21,12 @@ As regras em `analysis/rules.mjs` geram achados sozinhas. Cada um diz o que foi 
 2. **Ciclo de espera inferido**: threads que esperam umas pelas outras sem a JVM ter declarado deadlock (hipótese).
 3. **Contenção de lock**: N threads esperando um monitor ou sincronizador, com a thread que detém o lock e o que ela está executando.
 4. **Log serializando a aplicação**: a disputa envolve frames de logging, como um appender síncrono (hipótese).
-5. **Espera sem detentora conhecida**: várias threads esperam um lock que nenhuma thread aparece detendo. Costuma ser dump sem `-l` ou lock já liberado.
+5. **Espera sem detentora conhecida**: várias threads esperam um lock que nenhuma thread aparece detendo. Costuma ser dump sem `-l` ou lock já liberado. Quando o dump já tem `-l`, o próximo passo deixa de pedir `jstack -l`.
 6. **Espera na inicialização de classe**: threads presas aguardando um `<clinit>`, com a thread que está dentro dele.
 
 **Threads e CPU** (duas ou mais amostras)
 
-7. **Stack repetida**: a mesma thread com a mesma stack em amostras seguidas, o que indica thread presa ou laço quente.
+7. **Stack repetida**: a mesma thread com a mesma stack em amostras seguidas, o que indica thread presa ou laço quente. Threads executando, threads de atendimento e threads esperando um lock que outra thread detém geram um achado cada; threads que só esperam (agendadores, timers, daemons de manutenção) viram uma única observação agrupada. Formas ociosas (seletores NIO que detêm os próprios monitores, acceptors em `socketAccept`, `TimerThread` do JDK 8 e workers `EnhancedQueueExecutor` do JBoss esperando trabalho) não contam, a menos que outra thread espere um lock que elas detêm.
 8. **Consumo de CPU**: threads com ΔCPU alto (200 ms ou mais) entre a primeira e a última amostra.
 9. **Event loop bloqueado** (Netty/Reactor/WebFlux): uma thread de event loop fora do seletor, executando algo bloqueante (hipótese).
 10. **Finalizer ocupado**: objetos com `finalize()` se acumulando (hipótese).
@@ -46,6 +46,7 @@ As regras em `analysis/rules.mjs` geram achados sozinhas. Cada um diz o que foi 
 21. **Vazamento de class loader**: aparece como memória nativa crescendo na categoria *Class* (achado 17), ao lado do número de classes carregadas em Heap vs. nativo.
 22. **`-Xmx` acima ou perto do limite do contêiner**: o heap pode crescer até 85% ou mais da memória do contêiner (ou heap + memória nativa já passam dela), então o kernel pode matar o processo sem OutOfMemoryError. O limite vem da seção cgroup do javacore ou do GC log (`-Xlog:os+container`); o `-Xmx`, do javacore, do NMT ou do GC log.
 23. **Contêiner no limite de memória**: os contadores do cgroup no javacore dizem que o contêiner atingiu ou chegou perto do limite, ou que o uso está em 90% ou mais dele (sem caso de exemplo: os contadores só mudam quando o limite é atingido).
+24. **Muitos timers**: 20 ou mais threads de `java.util.Timer` vivas na última amostra. Cada Timer tem uma thread pela vida inteira; dezenas costumam indicar um timer por conexão, requisição ou redeploy. O próximo passo aponta o exemplo OQL "Timers vivos e quem os referencia".
 
 ### O que as vistas ajudam a investigar
 
@@ -90,11 +91,12 @@ Se `COPILOT_HOME` estiver definido, use `$COPILOT_HOME/extensions/jvm-dump-analy
 
 ## Fluxo na interface
 
-1. **Artefatos**: duas formas de adicionar arquivos. **Enviar arquivos** (arrastar ou escolher; o canvas guarda uma cópia) funciona em qualquer ambiente, sem configurar nada. **Usar de uma pasta do seu computador** navega pelas pastas permitidas, mostra o tipo detectado de cada arquivo e anexa os marcados sem copiá-los — o melhor para heap dumps grandes. Os formatos de texto são triados na hora; heap dumps têm o botão **Aprofundar**.
+1. **Artefatos**: duas formas de adicionar arquivos. **Enviar arquivos** (arrastar ou escolher; o canvas guarda uma cópia) funciona em qualquer ambiente, sem configurar nada. **Usar de uma pasta do seu computador** navega pelas pastas permitidas, mostra o tipo detectado de cada arquivo e anexa os marcados sem copiá-los — o melhor para heap dumps grandes. Os formatos de texto são triados na hora; heap dumps têm o botão **Aprofundar**. Relatórios que o Eclipse MAT já gerou (os `.zip` de Leak Suspects, System Overview, Top Components ou outro relatório HTML do MAT) também podem ser anexados: o canvas lê o texto de cada seção, mascarado, sem precisar do `.hprof`. Qualquer outro `.zip` precisa ser extraído antes.
+   No **Aprofundar** de um HPROF, escolha o **modo do MAT**: **rápido** (padrão) gera só o que o canvas consulta (histograma, dominadores, threads e objetos referenciados por frames); **completo** acrescenta os relatórios padrão do MAT. Referência medida: dump de 1,7 GB com 22 milhões de objetos, cerca de 6 min no rápido (Xmx 2g) e cerca de 19 min com os relatórios padrão (Xmx 8g). O completo sugere Xmx de 2,5× o dump (o rápido, 1,2×): com 2g os relatórios padrão desse dump não terminaram em 35 min; com 4g e os índices reaproveitados, levaram 23 min, 16 deles no Top Components. Pedir o completo depois do rápido reaproveita os índices e não reindexa.
 2. **Visão geral**: o que sabemos, o que não sabemos, o que estes artefatos não dizem e o próximo passo. Mostra também amostras, cobertura e perfil de plataforma (JBoss EAP, WebSphere, Spring Boot ou genérico).
 3. **Threads**: filtros, ordenação, busca dentro das stacks e agrupamento por stack. O detalhe da thread traz os frames, os locks, os elos e a mesma thread nas outras amostras.
 4. **Locks**: grafo e tabela. Separa o deadlock declarado pela JVM do ciclo inferido.
-5. **Memória**: classes (com Δ entre histogramas), dominadores e **da memória ao código** (objeto → frame → thread, com elo tipado).
+5. **Memória**: classes (com Δ entre histogramas), dominadores e **da memória ao código** (objeto → frame → thread, com elo tipado). **Relatórios do MAT** mostra as seções dos relatórios importados ou gerados no modo completo; seções que podem citar linha de comando, propriedades de sistema ou conteúdo de Strings ficam fechadas, marcadas como sensíveis e não vão para o agente. **Consulta OQL** consulta os objetos do heap com a linguagem do MAT (ver [Consultas OQL](#consultas-oql)).
 6. **Achados**: todos seguem o mesmo contrato de evidência. Têm revisão, **Ver evidência** e exportação.
 
 Vistas extras:
@@ -150,10 +152,12 @@ A última pergunta e apresentação de cada caso/painel ficam em `extension-data
 | `create_case` | Cria um caso |
 | `list_cases` | Lista os casos |
 | `add_artifact` | Anexa um arquivo por caminho, somente dentro das pastas permitidas pelo usuário |
-| `analyze` | `triagem` (imediata) ou `aprofundar` (MAT) |
+| `analyze` | `triagem` (imediata) ou `aprofundar` (MAT); para HPROF, `matMode` `rapido` (padrão) ou `completo` |
+| `run_oql` | Enfileira uma consulta OQL sobre um HPROF já aprofundado (sem reindexar) |
+| `get_oql` | Lista as consultas OQL do caso e os exemplos; com `jobId`, o resultado paginado na projeção do agente |
 | `get_status` | Estado dos artefatos e jobs do caso |
 | `get_overview` | Visão geral do caso |
-| `query` | Consultas: `threads`, `stacks`, `locks`, `classes`, `findings`, `links`, `dominators`, `objects`, `paths`, `native` (heap vs. memória nativa, mesmo conteúdo da vista) |
+| `query` | Consultas: `threads`, `stacks`, `locks`, `classes`, `findings`, `links`, `dominators`, `objects`, `paths`, `native` (heap vs. memória nativa, mesmo conteúdo da vista), `matreport` (seções dos relatórios do MAT; as sensíveis vêm só com o título) |
 | `get_thread` | Detalhe de uma thread |
 | `focus` | Leva o painel do usuário à evidência |
 | `present_answer` | Mostra uma resposta e um percurso de destaques pausado; permite navegação visual guiada |
@@ -164,7 +168,7 @@ A última pergunta e apresentação de cada caso/painel ficam em `extension-data
 
 Pelas ações, o agente recebe apenas metadados por allowlist:
 - **recebe:** classes, contagens, bytes, estados, frames de método e nomes de thread saneados e mascarados;
-- **nunca recebe:** literais de String, propriedades de sistema, ENVINFO, caminhos de arquivo nem texto bruto dos dumps.
+- **nunca recebe:** literais de String, propriedades de sistema, ENVINFO, caminhos de arquivo nem texto bruto dos dumps. Em resultados OQL, só passam números, endereços (`0x…`) e nomes de classe do heap (ou de um pacote que ele contém); qualquer outro valor chega como `«texto omitido»`. Em relatórios do MAT, rótulos como `java.lang.String @ 0x… <valor>` perdem o valor.
 
 **Revelar** valores sem máscara só funciona no navegador. O resultado não é salvo e fica registrado no log do caso.
 
@@ -180,16 +184,48 @@ Pelas ações, o agente recebe apenas metadados por allowlist:
 
 Por padrão, a análise profunda usa um contêiner: MAT 1.17 para HPROF e jdmpview para PHD. O contêiner monta o dump só para leitura e trabalha na pasta privada do caso. Antes de começar, o preflight mede disco, memória do Docker e RAM; fora do orçamento, o job não inicia e a interface mostra os números.
 
-A imagem é construída automaticamente na primeira análise profunda, a partir de `heap/docker/`. Base: `ibm-semeru-runtimes:open-21-jdk`. O build baixa o MAT 1.17.0 de `download.eclipse.org` e confere o sha256 fixado; só ele usa a rede. A tag é `jda-mat:1.17-<hash dos arquivos do contexto>`, de modo que editar um script gera uma imagem nova. Os jobs rodam com `--network none`. A imagem atende apenas amd64.
+A imagem é construída automaticamente na primeira análise profunda, a partir de `heap/docker/`. Base: `ibm-semeru-runtimes:open-21-jdk`. O build baixa o MAT 1.17.0 de `download.eclipse.org` e confere o sha256 fixado; só ele usa a rede. A tag é `jda-mat:1.17-<hash dos arquivos do contexto>`, de modo que editar um script gera uma imagem nova. Quando só os scripts mudam e já existe uma imagem do motor com o mesmo MAT (rótulo `jda.mat` com o sha256, ou uma `jda-mat:1.17-*` anterior), a nova imagem é montada sobre ela copiando só os scripts, em segundos e sem rede: útil atrás de proxies que interceptam TLS, onde o download do MAT falha (`curl` código 60). Os jobs rodam com `--network none`. A imagem atende apenas amd64.
 
 Conteúdo de `heap/docker/`:
-- `run-mat.sh`: abre o HPROF uma vez com o relatório Spec `jda.xml` (histograma, dominadores, threads, suspeitos) e grava `report.zip` e `heap.threads`. Em seguida faz uma consulta OQL dos objetos locais de cada frame, reaproveitando os índices, e grava `locals.csv`. Os índices do MAT ficam em `/out/work`, dentro da pasta do caso.
+- `run-mat.sh <hprof> <xmx> [rapido|completo]`: abre o HPROF uma vez com o relatório Spec `jda.xml` (histograma, dominadores, threads, suspeitos) e grava `report.zip` e `heap.threads`. Em seguida faz uma consulta OQL dos objetos locais de cada frame, reaproveitando os índices, e grava `locals.csv`. No modo `completo`, gera ainda `org.eclipse.mat.api:suspects`, `overview` e `top_components` em `/out/reports`. Os índices do MAT ficam em `/out/work`, dentro da pasta do caso, e **são mantidos entre análises da mesma revisão** do arquivo (refazer, trocar de modo e OQL não reindexam).
+- Índices ao lado do dump: se a pasta do `.hprof` já tiver os índices de uma execução anterior do MAT (`<nome>.index`, `<nome>.a2s.index`, …, `<nome>.threads`) mais novos que o dump, eles são copiados para `/out/work` e o MAT pula a indexação. A fase aparece como "reaproveitando os índices existentes" e o resultado registra `reusedIndexes` (`source` ou `previous`).
+- `run-oql.sh <hprof> <xmx> <job>`: executa uma consulta OQL sobre os índices em `/out/work` e grava `/out/oql/<job>/result.csv` (ou `error.txt` com as linhas de erro do MAT). As 20 consultas mais recentes de cada heap são mantidas.
 - `run-phd.sh` + `phd.cmds`: `jdmpview` com `info class`, que gera `phd-info.txt`.
 - Protocolo com a extensão: `JDA-PHASE`, `JDA-WARN` e `JDA-DONE` no stdout. Saída 137 ou `OutOfMemoryError` é tratada como falta de memória.
 
 Se o Docker não estiver disponível, **Aprofundar** responde com o motivo para HPROF e para PHD sem jdmpview local. O estado também aparece em **Configurações → Saúde do ambiente**. A triagem de texto funciona sem Docker.
 
 Para PHD, o usuário também pode configurar em **Configurações → Motor de heap** o caminho absoluto de um `jdmpview` confiável já instalado. Com esse caminho, PHD roda localmente, fora do contêiner, sem isolamento de rede ou limite de recursos do Docker; limpe o campo para voltar ao Docker. HPROF continua usando o MAT em Docker. Os resultados ficam na pasta privada do caso.
+
+## Consultas OQL
+
+OQL (Object Query Language) é a linguagem de consulta do Eclipse MAT: `SELECT colunas FROM classe alias WHERE condição`. No canvas, ela roda na mesma fila do motor, sobre os índices que a análise profunda deixou, sem reindexar; abrir os índices leva por volta de 20 s e uma varredura de milhões de objetos leva alguns minutos. Exige um HPROF já aprofundado.
+
+Na vista **Memória → Consulta OQL**, escolha um exemplo ou escreva a consulta, clique **Executar consulta** e acompanhe o estado na lista **Consultas deste caso**. A mesma consulta reaproveita o resultado guardado, a menos que você marque reexecutar.
+
+Exemplo usado na validação em um JBoss com muitas threads `Timer-N`: quem referencia cada `java.util.Timer`?
+
+```sql
+SELECT classof(r).@name AS referenciador, toHex(r.@objectAddress) AS endereco
+  FROM OBJECTS ( SELECT OBJECTS inbounds(t) FROM java.util.Timer t ) r
+```
+
+No heap de 1,7 GB, respondeu em 22 s com 217 linhas: metade delas `com.ibm.db2.jcc.t4.T4XAConnection`, ou seja, um timer por conexão XA do driver DB2. Para ver os class loaders dessas threads:
+
+```sql
+SELECT toHex(t.@objectAddress) AS endereco, t.@retainedHeapSize AS retido,
+       t.contextClassLoader.@displayName AS classloader
+  FROM java.util.TimerThread t
+```
+
+Regras do modo em lote do MAT, checadas pelo canvas:
+- só `SELECT`, uma consulta por vez, até 4000 caracteres;
+- literais entre aspas **duplas** (aspas simples não casam);
+- `COUNT`, `SUM` e outras agregações não geram tabela: liste as linhas e leia o total;
+- `SELECT *` devolve só a lista de objetos: projete colunas (`toHex(x.@objectAddress)`, `x.@retainedHeapSize`, `x.@length`, `classof(x).@name`, campos pelo nome, como `m.size`);
+- até 5000 linhas guardadas; células mascaradas e cortadas em 2000 caracteres.
+
+Pelo agente: `run_oql` `{caseId, query}` e depois `get_oql` `{caseId, jobId}`; no standalone, `POST /api/cases/<id>/oql` e `GET /api/cases/<id>/oql?job=<jobId>`. O cliente da skill envia `X-JDA-Agent: 1`, e o servidor aplica a projeção do agente (sem textos).
 
 ## Modo standalone
 

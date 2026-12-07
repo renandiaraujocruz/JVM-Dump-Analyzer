@@ -142,3 +142,62 @@ test('matrix: "same stack" separates active threads from idle ones; frames are s
   assert.ok(row('http-nio-8080-exec-1').frames.includes('com.exemple.payment.PaymentGatewayClient.awaitSettlement'));
   assert.equal(buildMatrix(samples).rows[0].frames, undefined);
 });
+
+// Real JBoss EAP 7 / JDK 8 shapes (pod with 204 threads): NIO selectors hold their own monitors, a JDK 8 TimerThread
+// in Object.wait() prints "- locked" without "- waiting on", and jboss-threads workers park on the executor itself.
+const selector = (name, tid) => ({ name, tid, frames: ['sun.nio.ch.EPollArrayWrapper.epollWait(Native Method)', 'sun.nio.ch.EPollArrayWrapper.poll(EPollArrayWrapper.java:269)', 'sun.nio.ch.EPollSelectorImpl.doSelect(EPollSelectorImpl.java:93)', 'sun.nio.ch.SelectorImpl.lockAndDoSelect(SelectorImpl.java:86)', 'sun.nio.ch.SelectorImpl.select(SelectorImpl.java:97)', 'org.xnio.nio.WorkerThread.run(WorkerThread.java:563)'], locked: [[`0x00000006d18018f${tid % 10}`, 'sun.nio.ch.Util$3', 3], [`0x00000006d18019${tid % 10}0`, 'sun.nio.ch.EPollSelectorImpl', 3]] });
+const acceptor = { name: 'TcpServer.Acceptor[7600]-2', tid: 183, frames: ['java.net.PlainSocketImpl.socketAccept(Native Method)', 'java.net.AbstractPlainSocketImpl.accept(AbstractPlainSocketImpl.java:409)', 'java.net.ServerSocket.implAccept(ServerSocket.java:560)', 'java.net.ServerSocket.accept(ServerSocket.java:528)'], locked: [['0x00000006d1aa0001', 'java.net.SocksSocketImpl', 1]] };
+const jdk8Timer = (n) => ({ name: `Timer-${n}`, tid: 300 + n, state: 'WAITING', detail: 'on object monitor', frames: ['java.lang.Object.wait(Native Method)', 'java.lang.Object.wait(Object.java:502)', 'java.util.TimerThread.mainLoop(Timer.java:526)', 'java.util.TimerThread.run(Timer.java:505)'], locked: [[`0x00000006d943159${n}`, 'java.util.TaskQueue', 2]] });
+const jbossWorker = (n) => ({ name: `default task-${n}`, tid: 700 + n, state: 'TIMED_WAITING', detail: 'parking', frames: ['sun.misc.Unsafe.park(Native Method)', 'java.util.concurrent.locks.LockSupport.parkNanos(LockSupport.java:215)', 'org.jboss.threads.EnhancedQueueExecutor$ThreadBody.run(EnhancedQueueExecutor.java:1421)', 'java.lang.Thread.run(Thread.java:750)'], park: ['0x00000006d6079228', 'org.jboss.threads.EnhancedQueueExecutor'] });
+const reaper = { name: 'Transaction Reaper', tid: 90, state: 'TIMED_WAITING', detail: 'on object monitor', frames: ['java.lang.Object.wait(Native Method)', 'com.arjuna.ats.internal.arjuna.coordinator.ReaperThread.run(ReaperThread.java:90)'] };
+const pod = [selector('default I/O-1', 152), selector('XNIO-1 Accept', 167), acceptor, jdk8Timer(1), jdk8Timer(2), jbossWorker(1), jbossWorker(2), jbossWorker(3), reaper];
+const podModel = () => model([0, 11, 22].map((s) => jstack(pod, { time: `2026-12-07 15:17:${String(16 + s).padStart(2, '0')}` })));
+
+test('idle: selectors, acceptors, JDK 8 timers and jboss-threads workers holding uncontended locks are idle', () => {
+  const snap = podModel().samples[0];
+  const idle = (n) => snap.threads.find((t) => t.name === n).idle;
+  for (const n of ['default I/O-1', 'XNIO-1 Accept', 'TcpServer.Acceptor[7600]-2', 'Timer-1', 'default task-1']) assert.equal(idle(n), true, n);
+  assert.equal(idle('Transaction Reaper'), false, 'Object.wait sem marcador continua não ocioso');
+});
+
+test('idle: a thread holding a monitor another thread waits for is not idle, even in a selector', () => {
+  const holder = selector('io-1', 11);
+  const waiter = { name: 'w', tid: 12, state: 'BLOCKED', detail: 'on object monitor', frames: ['app.X.y(X.java:1)'], waitLock: [holder.locked[0][0], 'sun.nio.ch.Util$3'] };
+  const snap = model([jstack([holder, waiter])]).samples[0];
+  assert.equal(snap.threads.find((t) => t.name === 'io-1').idle, false);
+});
+
+test('rules on an idle JBoss pod: no "repeated stack" per selector and no "waiting without holder" for pool workers', () => {
+  const m = podModel();
+  assert.deepEqual(rules(m, 'stack-repetida').map((f) => String(f.claim)), []);
+  assert.equal(rules(m, 'sem-detentora').length, 0);
+  const waits = rules(m, 'stack-repetida-espera');
+  assert.equal(waits.length, 1, 'esperas repetidas sem lock disputado viram um achado só');
+  assert.ok(String(waits[0].claim).includes('Transaction Reaper'));
+});
+
+test('"repeated stack" per thread stays for RUNNABLE work and for waits on a lock another thread holds', () => {
+  const hot = { name: 'worker-9', tid: 9, frames: ['com.exemple.Calc.loop(Calc.java:10)'] };
+  const holder = { name: 'h', tid: 20, frames: ['com.exemple.Slow.io(Slow.java:5)'], locked: [['0x00000000dddd0001', 'java.lang.Object', 0]] };
+  const blocked = { name: 'b', tid: 21, state: 'BLOCKED', detail: 'on object monitor', frames: ['com.exemple.Slow.enter(Slow.java:1)'], waitLock: ['0x00000000dddd0001', 'java.lang.Object'] };
+  const m = model([0, 1, 2].map((s) => jstack([hot, holder, blocked], { time: `2026-12-04 10:00:0${s * 3}` })));
+  const claims = rules(m, 'stack-repetida').map((f) => String(f.claim));
+  for (const n of ['worker-9', '"b"']) assert.ok(claims.some((c) => c.includes(n)), n);
+  assert.equal(rules(m, 'stack-repetida-espera').length, 0);
+});
+
+test('"waiting without holder": with -l the next step does not ask for -l again', () => {
+  const waiter = (n) => ({ name: `job-${n}`, tid: 40 + n, state: 'WAITING', detail: 'parking', frames: ['sun.misc.Unsafe.park(Native Method)', 'java.util.concurrent.locks.LockSupport.park(LockSupport.java:175)', 'com.exemple.Gate.pass(Gate.java:3)'], park: ['0x00000000eeee0001', 'java.util.concurrent.locks.ReentrantLock$NonfairSync'] });
+  const f = rules(model([jstack([waiter(1), waiter(2)])]), 'sem-detentora');
+  assert.equal(f.length, 1);
+  assert.ok(!String(f[0].nextStep).includes('jstack -l'), String(f[0].nextStep));
+});
+
+test('"many timers": 20 or more java.util.Timer threads point to the OQL example; a few do not', () => {
+  const timer = (n) => ({ name: `Timer-${n}`, tid: 100 + n, state: 'WAITING', detail: 'on object monitor', frames: ['java.lang.Object.wait(Native Method)', 'java.util.TimerThread.mainLoop(Timer.java:552)', 'java.util.TimerThread.run(Timer.java:505)'] });
+  const many = rules(model([jstack(Array.from({ length: 25 }, (_, i) => timer(i)))]), 'muitos-timers');
+  assert.equal(many.length, 1);
+  assert.match(String(many[0].claim), /^25 threads/);
+  assert.match(String(many[0].nextStep), /OQL/);
+  assert.equal(rules(model([jstack(Array.from({ length: 5 }, (_, i) => timer(i)))]), 'muitos-timers').length, 0);
+});

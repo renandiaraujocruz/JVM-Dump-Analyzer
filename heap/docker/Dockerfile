@@ -14,5 +14,5 @@ RUN set -eux; \
     unzip -q /tmp/mat.zip -d /opt; rm /tmp/mat.zip; \
     ls /opt/mat/plugins/org.eclipse.equinox.launcher_*.jar
 
-COPY run-mat.sh run-phd.sh jda.xml phd.cmds /opt/jda/
+COPY run-mat.sh run-phd.sh run-oql.sh jda.xml phd.cmds /opt/jda/
 RUN chmod -R a+rX /opt/jda /opt/mat

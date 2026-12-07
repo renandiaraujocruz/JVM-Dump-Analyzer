@@ -81,14 +81,45 @@
         },
         {
           "name": "analyze",
-          "description": "Executa a análise. level \"triagem\" relê formatos de texto; \"aprofundar\" enfileira heaps no Docker ou no jdmpview local configurado para PHD, sujeito a preflight de recursos.",
+          "description": "Executa a análise. level \"triagem\" relê formatos de texto (inclui relatórios zip do Eclipse MAT); \"aprofundar\" enfileira heaps no Docker ou no jdmpview local configurado para PHD, sujeito a preflight de recursos. matMode (só HPROF): \"rapido\" (padrão) gera o que o canvas consulta: histograma, dominadores, threads e objetos referenciados por frames; \"completo\" acrescenta os relatórios padrão do MAT (Leak Suspects, System Overview, Top Components), cerca de 3x mais demorado. Índices do MAT ao lado do dump, ou de uma análise anterior, são reaproveitados.",
           "inputSchema": {
             "type": "object",
             "properties": {
               "caseId": { "type": "string" },
               "artifactIds": { "type": "array", "items": { "type": "string" }, "maxItems": 100 },
               "level": { "type": "string", "enum": ["triagem", "aprofundar"] },
-              "force": { "type": "boolean", "description": "Reexecuta mesmo com resultado em cache." }
+              "force": { "type": "boolean", "description": "Reexecuta mesmo com resultado em cache." },
+              "matMode": { "type": "string", "enum": ["rapido", "completo"], "description": "Só HPROF com level aprofundar. Padrão rapido." }
+            },
+            "required": ["caseId"],
+            "additionalProperties": false
+          }
+        },
+        {
+          "name": "run_oql",
+          "description": "Enfileira uma consulta OQL (Object Query Language do Eclipse MAT) sobre um HPROF já aprofundado, reaproveitando os índices (sem reindexar). Só SELECT, uma consulta, até 4000 caracteres; use aspas duplas em literais; agregações (COUNT, SUM) não geram tabela. Acompanhe com get_oql. Exemplo: SELECT toHex(t.@objectAddress) AS endereco, t.@retainedHeapSize AS retido FROM java.util.TimerThread t",
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "caseId": { "type": "string" },
+              "query": { "type": "string", "maxLength": 4000 },
+              "artifactId": { "type": "string", "description": "HPROF a consultar; omitido = o último aprofundado." },
+              "force": { "type": "boolean", "description": "Reexecuta mesmo com resultado em cache para a mesma consulta." }
+            },
+            "required": ["caseId", "query"],
+            "additionalProperties": false
+          }
+        },
+        {
+          "name": "get_oql",
+          "description": "Sem jobId: consultas OQL do caso e exemplos. Com jobId: estado e resultado paginado. Na projeção do agente só passam números, endereços e nomes de classe que o heap lista; textos (Strings, nomes) aparecem como «texto omitido» e ficam no canvas.",
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "caseId": { "type": "string" },
+              "jobId": { "type": "string" },
+              "page": { "type": "integer", "minimum": 1 },
+              "pageSize": { "type": "integer", "minimum": 1, "maximum": 500 }
             },
             "required": ["caseId"],
             "additionalProperties": false
@@ -106,12 +137,12 @@
         },
         {
           "name": "query",
-          "description": "Consulta paginada. kind: threads | stacks | locks | classes | findings | links | dominators | objects | paths | native (heap vs. memória nativa: números por fonte, GC, NMT, javacore e leituras cruzadas; não paginado). filter aceita, conforme o kind: q, state, pool, role, locks (holds|waits), hideIdle, showInternal, status, package, growing, type, thread, includeFree, includeDiscarded, author. Para locks: cls, addr, kind (monitor|synchronizer), holders, waiters, parked, inWait; textos buscam sem diferenciar maiúsculas, combinados antes da paginação.",
+          "description": "Consulta paginada. kind: threads | stacks | locks | classes | findings | links | dominators | objects | paths | native (heap vs. memória nativa: números por fonte, GC, NMT, javacore e leituras cruzadas; não paginado) | matreport (seções dos relatórios do Eclipse MAT, importados como zip ou gerados no modo completo; seções sensíveis vêm só com o título; filter: q, type = suspects|overview|top_components). filter aceita, conforme o kind: q, state, pool, role, locks (holds|waits), hideIdle, showInternal, status, package, growing, type, thread, includeFree, includeDiscarded, author. Para locks: cls, addr, kind (monitor|synchronizer), holders, waiters, parked, inWait; textos buscam sem diferenciar maiúsculas, combinados antes da paginação.",
           "inputSchema": {
             "type": "object",
             "properties": {
               "caseId": { "type": "string" },
-              "kind": { "type": "string", "enum": ["threads", "stacks", "locks", "classes", "findings", "links", "dominators", "objects", "paths", "native"] },
+              "kind": { "type": "string", "enum": ["threads", "stacks", "locks", "classes", "findings", "links", "dominators", "objects", "paths", "native", "matreport"] },
               "snapshotId": { "type": "string" },
               "source": { "type": "string", "enum": ["auto", "heap", "histogram"] },
               "filter": { "type": "object" },

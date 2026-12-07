@@ -3,13 +3,14 @@
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
+import os from 'node:os';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { tr } from '../i18n/server.mjs';
 import { runtime, engineHostPath } from '../app/runtime.mjs';
 
 const CONTEXT = path.join(path.dirname(fileURLToPath(import.meta.url)), 'docker');
-const CONTEXT_FILES = ['Dockerfile', 'run-mat.sh', 'run-phd.sh', 'jda.xml', 'phd.cmds'];
+const CONTEXT_FILES = ['Dockerfile', 'run-mat.sh', 'run-phd.sh', 'run-oql.sh', 'jda.xml', 'phd.cmds'];
 
 export function run(cmd, args, { timeoutMs = 60000, onLine, signal } = {}) {
   return new Promise((resolve) => {
@@ -52,13 +53,48 @@ export async function dockerInfo() {
   return { available: true, memTotal: Number(mem) || null, cpus: Number(cpus) || null, osType: os };
 }
 
+const SCRIPT_FILES = CONTEXT_FILES.filter((f) => f !== 'Dockerfile');
+/** SHA-256 of the MAT archive the Dockerfile pins: images built from the same one carry the same MAT. */
+export function matSha() {
+  const m = /ARG MAT_SHA256=([0-9a-f]{64})/.exec(fs.readFileSync(path.join(CONTEXT, 'Dockerfile'), 'utf8'));
+  return m ? m[1].slice(0, 16) : 'desconhecido';
+}
+
+/** An engine image already built here with the same MAT (label jda.mat, or an older jda-mat:<version>- tag). */
+async function reusableImage() {
+  const r = await run('docker', ['images', '--filter', 'label=jda=1', '--format', '{{.Repository}}:{{.Tag}} {{.ID}}'], { timeoutMs: 20000 });
+  if (r.code !== 0) return null;
+  const want = matSha();
+  const version = /^jda-mat:([\d.]+)-/.exec(imageTag())[1];
+  for (const line of r.out.split(/\r?\n/).filter(Boolean)) {
+    const [ref] = line.split(' ');
+    if (!ref.startsWith(`jda-mat:${version}-`)) continue;
+    const l = await run('docker', ['image', 'inspect', '--format', '{{index .Config.Labels "jda.mat"}}', ref], { timeoutMs: 20000 });
+    const label = l.out.trim();
+    if (label === want || ((!label || label === '<no value>') && want !== 'desconhecido')) return ref;
+  }
+  return null;
+}
+
 export async function ensureImage({ onLine, signal } = {}) {
   if (!contextReady()) throw Object.assign(new Error(tr('Motor de heap não instalado: faltam os arquivos de heap/docker (Dockerfile e scripts).')), { code: 'engine_missing' });
   const tag = imageTag();
   const i = await run('docker', ['image', 'inspect', '--format', '{{.Id}}', tag], { timeoutMs: 20000 });
   if (i.code === 0) return tag;
   onLine?.('JDA-PHASE build-image');
-  const b = await run('docker', ['build', '--label', 'jda=1', '-t', tag, CONTEXT], { timeoutMs: 30 * 60000, onLine, signal });
+  // Only the scripts changed (same MAT download)? Layer them over an engine image already here: no network needed,
+  // which matters behind proxies that intercept TLS (the full build downloads MAT).
+  const prev = await reusableImage();
+  if (prev) {
+    const df = path.join(os.tmpdir(), `jda-engine-${process.pid}.Dockerfile`);
+    fs.writeFileSync(df, `FROM ${prev}\nCOPY ${SCRIPT_FILES.join(' ')} /opt/jda/\nRUN chmod -R a+rX /opt/jda\n`);
+    try {
+      const inc = await run('docker', ['build', '--label', 'jda=1', '--label', `jda.mat=${matSha()}`, '-f', df, '-t', tag, CONTEXT], { timeoutMs: 10 * 60000, onLine, signal });
+      if (inc.code === 0) return tag;
+      onLine?.(`JDA-WARN reaproveitar ${prev} falhou; construindo do zero`);
+    } finally { fs.rmSync(df, { force: true }); }
+  }
+  const b = await run('docker', ['build', '--label', 'jda=1', '--label', `jda.mat=${matSha()}`, '-t', tag, CONTEXT], { timeoutMs: 30 * 60000, onLine, signal });
   if (b.code !== 0) throw Object.assign(new Error(tr('falha ao construir a imagem do motor: ') + (b.err || b.out).slice(-600)), { code: 'engine_build' });
   return tag;
 }
@@ -75,8 +111,11 @@ function bind(p, target, readonly) {
   return ['type=bind', q(`source=${src}`), `target=${target}`, ...(readonly ? ['readonly'] : [])].join(',');
 }
 
-/** kind: 'hprof' | 'phd'. inputPath: real path of the original (read-only mount). */
-export async function runEngine({ jobId, kind, inputPath, outDir, xmx, memLimitBytes, onLine, signal }) {
+/**
+ * kind: 'hprof' | 'phd' | 'oql'. inputPath: real path of the original (read-only mount). extraArgs go after the xmx:
+ * the MAT mode ('rapido' | 'completo') for hprof, the job id for oql.
+ */
+export async function runEngine({ jobId, kind, inputPath, outDir, xmx, memLimitBytes, onLine, signal, extraArgs = [] }) {
   if (!/^\d+[mg]$/.test(xmx)) throw Object.assign(new Error(tr('xmx inválido')), { code: 'invalid_input' });
   const tag = await ensureImage({ onLine, signal });
   const name = containerName(jobId);
@@ -84,8 +123,10 @@ export async function runEngine({ jobId, kind, inputPath, outDir, xmx, memLimitB
     '--memory', String(memLimitBytes), '--mount', bind(inputPath, '/in/input', true), '--mount', bind(outDir, '/out', false)];
   if (runtime().container) { if (process.env.JDA_ENGINE_USER) args.push('--user', process.env.JDA_ENGINE_USER); }
   else if (process.platform !== 'win32' && typeof process.getuid === 'function') args.push('--user', `${process.getuid()}:${process.getgid()}`);
-  args.push(tag, 'sh', kind === 'phd' ? '/opt/jda/run-phd.sh' : '/opt/jda/run-mat.sh', '/in/input');
+  const script = { phd: 'run-phd.sh', oql: 'run-oql.sh' }[kind] || 'run-mat.sh';
+  args.push(tag, 'sh', `/opt/jda/${script}`, '/in/input');
   if (kind !== 'phd') args.push(xmx);
+  for (const x of extraArgs) { if (!/^[\w.-]{1,64}$/.test(x)) throw Object.assign(new Error('argumento inválido'), { code: 'invalid_input' }); args.push(x); }
   const onAbort = () => { removeContainer(name); };
   signal?.addEventListener('abort', onAbort, { once: true });
   try {

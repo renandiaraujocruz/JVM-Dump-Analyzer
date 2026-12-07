@@ -104,14 +104,18 @@ export function runRules(ctx) {
         }));
       }
     } else {
+      const withOwnable = snap.capabilities.ownableSynchronizers === 'supported';
       out.push(mk('sem-detentora', key, {
         status: 'observação',
         claim: tr`${max} thread(s) esperam ${m.cls || m.addr}, mas nenhuma thread aparece detendo esse lock.`,
         evidence: waiters.slice(0, 5).map((w) => tref(w, snap)),
         searchedNotFound: [tr('Thread detentora na lista de "Locked ownable synchronizers" ou de monitores.')],
-        falsifier: tr('Um dump com "-l" (HotSpot) que mostre a detentora, ou filas vazias em outra amostra.'),
-        limits: [snap.capabilities.ownableSynchronizers === 'supported' ? tr('A detentora pode ser uma thread que já terminou ou um lock liberado entre linhas do dump.') : tr('Este dump não lista sincronizadores j.u.c possuídos (sem "-l").')],
-        nextStep: snap.vm === 'hotspot' ? tr('Colete com "jstack -l <pid>" ou "jcmd <pid> Thread.print -l".') : tr('Compare com outro javacore e procure "Parked on … Owned by".'),
+        falsifier: withOwnable ? tr('Filas vazias em outra amostra, ou uma detentora listada nos sincronizadores possuídos de outra amostra.') : tr('Um dump com "-l" (HotSpot) que mostre a detentora, ou filas vazias em outra amostra.'),
+        limits: [withOwnable ? tr('A detentora pode ser uma thread que já terminou ou um lock liberado entre linhas do dump.') : tr('Este dump não lista sincronizadores j.u.c possuídos (sem "-l").')],
+        // "-l" only helps when the dump lacks the "Locked ownable synchronizers" sections.
+        nextStep: snap.vm !== 'hotspot' ? tr('Compare com outro javacore e procure "Parked on … Owned by".')
+          : withOwnable ? tr('O dump já lista os sincronizadores possuídos (-l). Abra a thread em espera e veja em "Código envolvido" se ela espera trabalho (fila de pool, Condition) ou um recurso; compare com as outras amostras.')
+            : tr('Colete com "jstack -l <pid>" ou "jcmd <pid> Thread.print -l".'),
         focus: { view: 'locks', snapshotId: snap.id, selection: m.addr },
       }));
     }
@@ -119,7 +123,42 @@ export function runRules(ctx) {
 
   // 5/6. repeated stacks and CPU deltas across samples
   if (cross) {
-    for (const s of cross.repeated.slice(0, 15)) {
+    // A wait that repeats is what a scheduler or housekeeping daemon does all day (Object.wait/park with a timeout):
+    // one finding per thread only when the repetition can mean a stuck thread or a hot loop; the other waits are
+    // listed together in one finding.
+    const threadOf = (s) => {
+      const snapId = s.refs[s.refs.length - 1];
+      const snap = samples.find((x) => x.id === snapId);
+      return { snap, t: snap && snap.threads.find((x) => x.id === s.threadIds[s.threadIds.length - 1]) };
+    };
+    const waitsHeldLock = (t, snap) => {
+      if (t.waitingToLock) return true;
+      if (!t.parkedOn) return false;
+      const mon = locks.get(snap.id)?.monitors.find((x) => x.addr === t.parkedOn.addr);
+      return !!(mon && mon.holders.length);
+    };
+    const strong = [];
+    const waits = [];
+    for (const s of cross.repeated) {
+      const { snap, t } = threadOf(s);
+      const busy = !t || ['RUNNABLE', 'BLOCKED'].includes(s.state) || t.role === 'request-worker' || waitsHeldLock(t, snap);
+      (busy ? strong : waits).push(s);
+    }
+    if (waits.length) {
+      const names = waits.map((s) => `"${s.name}" (${s.state})`);
+      out.push(mk('stack-repetida-espera', 'todas', {
+        status: 'observação',
+        claim: tr`${waits.length} thread(s) ficaram esperando com a mesma stack em todas as amostras, sem lock disputado: ${names.slice(0, 12).join(', ')}${waits.length > 12 ? tr` e mais ${waits.length - 12}` : ''}.`,
+        links: [],
+        evidence: waits.slice(0, 12).map((s) => ({ kind: 'thread', ref: s.name, snapshotId: s.refs[s.refs.length - 1] })),
+        searchedNotFound: [tr('Lock disputado por essas threads (nenhuma espera um monitor ou sincronizador que outra thread detém).')],
+        falsifier: tr('Uma dessas threads é de atendimento (requisição, mensagem) e a operação dela deveria ter terminado no intervalo.'),
+        limits: [tr('Agendadores e daemons de manutenção esperam assim o tempo todo (Object.wait ou park com prazo); a repetição sozinha não distingue espera normal de espera presa.')],
+        nextStep: tr('Confira na matriz se alguma delas atende requisições; para as que não atendem, esta repetição é o esperado.'),
+        focus: { view: 'matrix' },
+      }));
+    }
+    for (const s of strong.slice(0, 15)) {
       out.push(mk('stack-repetida', s.key, {
         status: 'observação',
         claim: tr`"${s.name}" ficou com a mesma stack (${s.state}) em ${s.samples} amostras seguidas.`,
@@ -309,9 +348,31 @@ export function runRules(ctx) {
       focus: { view: 'native' },
     }));
   }
+  // Many java.util.Timer threads: each Timer owns one thread for its whole life. Dozens usually mean a timer per
+  // connection, per request or per redeploy (seen with the DB2 JCC driver: one per XA connection).
+  const lastSnap = samples[samples.length - 1];
+  if (lastSnap) {
+    const timers = lastSnap.threads.filter((t) => t.frames.some((f) => f.cls === 'java.util.TimerThread'));
+    if (timers.length >= TIMER_THREADS_MIN) {
+      const deep = (heap || []).some((h) => h.format !== 'phd' && h.capabilities && h.capabilities.retained === 'supported');
+      out.push(mk('muitos-timers', lastSnap.id, {
+        status: 'observação',
+        claim: tr`${timers.length} threads de java.util.Timer vivas na amostra "${lastSnap.label}".`,
+        evidence: timers.slice(0, 10).map((t) => tref(t, lastSnap)),
+        searchedNotFound: [],
+        falsifier: tr('As threads pertencem a timers de vida longa e em número fixo (por exemplo, um por módulo), e o número não cresce em outras amostras ou depois de novos acessos.'),
+        limits: [tr('O thread dump não diz quem criou cada Timer; o nome "Timer-N" é genérico.')],
+        nextStep: deep
+          ? tr('Na vista Memória, rode o exemplo OQL "Timers vivos e quem os referencia" para ver a classe que guarda cada java.util.Timer.')
+          : tr('Aprofunde um heap dump e rode o exemplo OQL "Timers vivos e quem os referencia" (vista Memória) para ver a classe que guarda cada java.util.Timer.'),
+        focus: { view: 'threads', filter: { q: 'TimerThread' }, snapshotId: lastSnap.id },
+      }));
+    }
+  }
   out.push(...memoryRules(ctx));
   return out;
 }
+const TIMER_THREADS_MIN = 20;
 
 // Thresholds of the memory and GC rules (also used by the tests).
 export const MEM_RULES = {

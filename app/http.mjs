@@ -61,7 +61,10 @@ export async function startServer(app, { log = () => {}, host = '127.0.0.1', pub
 
     const seg = p.split('/').filter(Boolean).slice(1); // after "api"
     const q = Object.fromEntries(url.searchParams);
-    const by = 'usuário';
+    // Standalone API clients that act as an agent (the jvm-dump-analyzer skill) say so: they get the agent projection
+    // where one exists (OQL results) and their actions are recorded as the agent's.
+    const asAgent = req.headers['x-jda-agent'] === '1';
+    const by = asAgent ? 'agente' : 'usuário';
     if (seg[0] === 'assistance') {
       if (req.method === 'GET' && seg.length === 1) return send(res, 200, await app.getAssistance(q.instance, q.caseId));
       if (req.method === 'POST' && seg[1] === 'ask' && seg.length === 2) return send(res, 200, await app.askAgent(await readJson(req)));
@@ -106,6 +109,8 @@ export async function startServer(app, { log = () => {}, host = '127.0.0.1', pub
       if (G && r === 'lockgraph') return send(res, 200, await app.uiLockGraph(id, q.snapshotId));
       if (G && r === 'native') return send(res, 200, await app.uiNative(id));
       if (G && r === 'heap') return send(res, 200, await app.uiHeap(id));
+      if (G && r === 'matreports') return send(res, 200, await app.uiMatReports(id));
+      if (G && r === 'oql') return send(res, 200, await app.getOql(id, { jobId: q.job || undefined, page: q.page, pageSize: q.pageSize, forAgent: asAgent }));
       if (G && r === 'audit') return send(res, 200, await app.readAudit(id));
       if (G && r === 'nonce') {
         if (!['discard', 'reveal'].includes(q.purpose)) throw Object.assign(new Error(tr('purpose inválido')), { code: 'invalid_input' });
@@ -120,6 +125,7 @@ export async function startServer(app, { log = () => {}, host = '127.0.0.1', pub
           return send(res, 200, await app.addArtifactUpload(id, { name: q.name, stream: req, length: len }, by));
         }
         if (r === 'analyze') return send(res, 200, await app.analyze(id, await readJson(req)));
+        if (r === 'oql') return send(res, 200, await app.runOql(id, await readJson(req), by));
         if (r === 'findings') return send(res, 200, await app.addFinding(id, await readJson(req), by));
         if (seg[2] === 'findings' && seg[4] === 'review') return send(res, 200, await app.reviewFinding(id, seg[3], await readJson(req), by));
         if (r === 'discard/preview') return send(res, 200, await app.requestDiscard(id, await readJson(req), by));

@@ -682,7 +682,7 @@ for (const el of document.querySelectorAll('[data-i18n-attr]')) for (const a of 
       ondragover: (e) => { e.preventDefault(); drop.classList.add('over'); }, ondragleave: () => drop.classList.remove('over'),
       ondrop: (e) => { e.preventDefault(); drop.classList.remove('over'); upload([...e.dataTransfer.files]); } },
     h('b', { text: _t('Solte os arquivos aqui ou clique para escolher') }), h('br'),
-    _t('thread dumps (jstack, jcmd, kill -3), javacore, histogramas, GC log, NMT, heap dumps (.hprof, .phd). O tipo é detectado pelo conteúdo.'), fileIn);
+    _t('thread dumps (jstack, jcmd, kill -3), javacore, histogramas, GC log, NMT, heap dumps (.hprof, .phd) e relatórios .zip do Eclipse MAT. O tipo é detectado pelo conteúdo.'), fileIn);
     const pathIn = h('input', { type: 'text', placeholder: hostExample('C:\\dumps\\app\\heap.hprof', '/var/dumps/heap.hprof'), size: 60, 'aria-label': _t('Caminho do arquivo'),
       onkeydown: (e) => { if (e.key === 'Enter') addPath(); } });
     const addPath = async () => {
@@ -735,17 +735,28 @@ for (const el of document.querySelectorAll('[data-i18n-attr]')) for (const a of 
       return h('div', null, h('span', { text: { queued: _t('na fila'), running: _t('executando'), cancel_requested: _t('cancelando…') }[d.state] }), d.progress && d.progress.phase ? h('div', { class: 'muted', text: d.progress.phase }) : null,
         d.state !== 'cancel_requested' ? h('button', { type: 'button', onclick: async () => { await api('POST', `/api/jobs/${encodeURIComponent(d.jobId)}/cancel`); render(); }, text: _t('Cancelar') }) : null);
     }
-    const lbl = d && d.state === 'done' ? _t('Refazer') : _t('Aprofundar');
+    const MODE = { rapido: _t('rápido'), completo: _t('completo') };
+    // HPROF: "rápido" gera o que o canvas consulta; "completo" acrescenta os relatórios padrão do MAT (≈3x mais tempo).
+    const modes = S.matMode || (S.matMode = {});
+    const mode = modes[a.id] || (d && d.matMode) || 'rapido';
+    const sameDone = d && d.state === 'done' && (a.type !== 'hprof' || (d.matMode || 'rapido') === mode);
+    const lbl = sameDone ? _t('Refazer') : _t('Aprofundar');
+    const sel = a.type === 'hprof' ? h('label', { class: 'inline' }, _t('Modo '),
+      h('select', { 'aria-label': _t('Modo do MAT'), onchange: (e) => { modes[a.id] = e.target.value; render(); } },
+        h('option', { value: 'rapido', selected: mode === 'rapido', text: _t('Rápido: o que o canvas consulta') }),
+        h('option', { value: 'completo', selected: mode === 'completo', text: _t('Completo: + relatórios padrão do MAT (≈3x)') })),
+      helpBtn('art.matMode')) : null;
     return h('div', null,
-      d && d.state === 'done' ? h('div', { text: _t('concluído') }) : null,
+      d && d.state === 'done' ? h('div', { text: a.type === 'hprof' ? _t`concluído (${MODE[d.matMode || 'rapido']})` : _t('concluído') }) : null,
       d && d.state === 'failed' ? h('div', { class: 'lk-não-atribuível', text: _t`falhou: ${d.error ? d.error.message : ''}` }) : null,
       d && d.state === 'cancelled' ? h('div', { class: 'muted', text: _t('cancelado') }) : null,
-      h('button', { type: 'button', class: d && d.state === 'done' ? null : 'primary', onclick: () => analyze([a.id], 'aprofundar', d && d.state === 'done'), text: lbl }));
+      sel,
+      h('button', { type: 'button', class: sameDone ? null : 'primary', onclick: () => analyze([a.id], 'aprofundar', sameDone, a.type === 'hprof' ? mode : undefined), text: lbl }));
   }
-  async function analyze(ids, level, force) {
+  async function analyze(ids, level, force, matMode) {
     try {
       say(_t('Analisando…'));
-      const r = await api('POST', C('analyze'), { artifactIds: ids, level, force: !!force });
+      const r = await api('POST', C('analyze'), { artifactIds: ids, level, force: !!force, ...(matMode ? { matMode } : {}) });
       await render();
       const blocked = r.find((x) => x.status === 'blocked');
       if (blocked) showPreflight(blocked);
@@ -1106,7 +1117,7 @@ for (const el of document.querySelectorAll('[data-i18n-attr]')) for (const a of 
   // ---------- 5. Memória ----------
   async function vMemory() {
     const M = S.mem;
-    const [cls, heap] = await Promise.all([api('POST', C('query'), { kind: 'classes', filter: M.filter, sort: M.sort, order: M.order, page: M.page, pageSize: 50 }), api('GET', C('heap'))]);
+    const [cls, heap, reps] = await Promise.all([api('POST', C('query'), { kind: 'classes', filter: M.filter, sort: M.sort, order: M.order, page: M.page, pageSize: 50 }), api('GET', C('heap')), api('GET', C('matreports'))]);
     const out = [focusBox(), h('h2', null, _t('5 · Memória'), helpBtn('step.memory')),
       h('p', { class: 'lead', text: _t('Quais classes ocupam mais memória, o que cresce entre amostras e — com heap dump analisado pelo MAT — quais objetos retêm memória e a partir de qual thread e frame eles são alcançados.') })];
     if (!cls.rows.length && !cls.total && !M.filter.q && !M.filter.package) out.push(h('p', { class: 'empty', text: cls.note || _t('Sem dados de memória: anexe histogramas ou um heap dump.') }));
@@ -1134,7 +1145,9 @@ for (const el of document.querySelectorAll('[data-i18n-attr]')) for (const a of 
         pager(cls, (p) => { M.page = p; render(); }));
     }
     if (heap) out.push(...await heapSection(heap));
-    else out.push(h('div', { class: 'infobox' }, h('b', { text: _t('Sem heap dump analisado. ') }), _t('Para ver retido, dominadores e a ligação "da memória ao código", anexe um .hprof e use '), h('button', { type: 'button', class: 'link', onclick: () => go('artifacts'), text: _t('Aprofundar') }), _t('. Sem isso, nenhum objeto é ligado a threads.'), helpBtn('mem.noHeap')));
+    if (reps && reps.length) out.push(...matReportsSection(reps));
+    if (heap && heap.format !== 'phd') out.push(...await oqlSection());
+    if (!heap) out.push(h('div', { class: 'infobox' }, h('b', { text: _t('Sem heap dump analisado. ') }), _t('Para ver retido, dominadores e a ligação "da memória ao código", anexe um .hprof e use '), h('button', { type: 'button', class: 'link', onclick: () => go('artifacts'), text: _t('Aprofundar') }), _t('. Sem isso, nenhum objeto é ligado a threads.'), helpBtn('mem.noHeap')));
     out.push(h('p', null, h('button', { type: 'button', class: 'primary', onclick: () => go('findings'), text: _t('Próximo: Achados →') })));
     return out;
   }
@@ -1197,6 +1210,67 @@ for (const el of document.querySelectorAll('[data-i18n-attr]')) for (const a of 
     if (hp.suspects && hp.suspects.length) {
       out.push(h('h3', null, _t('Suspeitos de vazamento (MAT)'), helpBtn('mem.suspects')),
         ...hp.suspects.map((x) => h('details', { class: 'card' }, h('summary', { text: x.title }), h('pre', { class: 'text', text: x.description || '' }), x.path ? h('div', null, h('b', null, _t('Caminho mais curto até a raiz '), helpBtn('mem.path')), h('pre', { class: 'text', text: x.path })) : null, x.accumulated ? h('div', null, h('b', { text: _t('Objetos acumulados') }), h('pre', { class: 'text', text: x.accumulated })) : null)));
+    }
+    return out;
+  }
+
+  // Reports MAT already wrote (imported zip or "completo" mode): text per section, masked. Sensitive sections (command
+  // line, system properties, String contents) stay closed and marked.
+  function matReportsSection(reps) {
+    const kindHelp = { suspects: 'mem.matSuspects', overview: 'mem.matOverview', top_components: 'mem.matTopComponents' };
+    const sec = (s) => h('details', { class: 'card' },
+      h('summary', null, s.status ? h('span', { class: `badge b-${s.status === 'error' ? 'hipótese' : 'observação'}`, text: s.status === 'error' ? _t('alerta do MAT') : _t('aviso do MAT') }) : null, ' ', s.title || _t('(sem título)'),
+        s.sensitive ? h('span', { class: 'badge', title: _t('Pode citar linha de comando, propriedades de sistema ou conteúdo de Strings (mascarado). Não é enviado ao agente.'), text: _t('sensível') }) : null,
+        s.truncated ? h('span', { class: 'muted', text: _t(' (texto cortado)') }) : null),
+      h('pre', { class: 'text', text: s.text || '' }));
+    return [h('h3', null, _t('Relatórios do MAT'), helpBtn('mem.matReports')),
+      ...reps.map((r) => h('details', { class: 'card', open: reps.length === 1 },
+        h('summary', null, h('b', { text: r.kindLabel }), helpBtn(kindHelp[r.kind] || 'mem.matReports'), ` — ${r.label} · ${r.source === 'deep' ? _t('gerado ao aprofundar (modo completo)') : _t('importado')} · ${_t`${r.sections.length} seções`}${r.truncated ? _t(' (truncado)') : ''}`),
+        r.suspects.length ? h('div', null, h('b', { text: _t('Suspeitos apontados pelo MAT') }), h('ul', null, r.suspects.map((x) => h('li', null, h('b', { text: x.title }), h('pre', { class: 'text', text: x.text }))))) : null,
+        ...r.sections.filter((s) => !/^(Problem Suspect|Hint) d+/i.test(s.title)).map(sec)))];
+  }
+
+  // OQL over the deepened HPROF (MAT indexes kept): runs as a queued job; the page re-renders on job events.
+  async function oqlSection() {
+    const M = S.mem;
+    const list = await api('GET', C('oql'));
+    if (M.oqlText == null) M.oqlText = list.examples[0].query;
+    const cur = M.oqlJob ? await api('GET', `${C('oql')}?job=${encodeURIComponent(M.oqlJob)}&page=${M.oqlPage || 1}&pageSize=100`).catch(() => null) : null;
+    const ta = h('textarea', { rows: 4, class: 'mono', style: 'width:100%', 'aria-label': _t('Consulta OQL'), spellcheck: 'false', oninput: (e) => { M.oqlText = e.target.value; } });
+    ta.value = M.oqlText;
+    const run = async () => {
+      try {
+        const r = await api('POST', C('oql'), { query: M.oqlText, force: !!M.oqlForce });
+        M.oqlJob = r.jobId; M.oqlPage = 1;
+        say(r.reused ? _t('Resultado já existente da mesma consulta.') : _t('Consulta OQL na fila.'));
+        await render();
+      } catch (e) { alertBox(e.message); }
+    };
+    const out = [h('h3', null, _t('Consulta OQL (MAT)'), helpBtn('mem.oql')),
+      h('p', { class: 'muted', text: _t('Consulta os objetos do heap com a linguagem OQL do Eclipse MAT, sobre os índices da análise profunda (sem reindexar). Os valores aparecem mascarados; ao agente só vão números, endereços e nomes de classe.') }),
+      h('div', { class: 'row' }, h('label', { class: 'inline' }, _t('Exemplos '),
+        h('select', { 'aria-label': _t('Exemplos de OQL'), onchange: (e) => { const x = list.examples.find((y) => y.id === e.target.value); if (x) { M.oqlText = x.query; render(); } } },
+          h('option', { value: '', text: _t('— escolha um exemplo —') }), list.examples.map((x) => h('option', { value: x.id, title: x.why, text: x.title }))), helpBtn('mem.oqlExamples'))),
+      ta,
+      h('div', { class: 'row' }, h('button', { type: 'button', class: 'primary', onclick: run, text: _t('Executar consulta') }),
+        h('label', { class: 'inline' }, h('input', { type: 'checkbox', checked: !!M.oqlForce, onchange: (e) => { M.oqlForce = e.target.checked; } }), _t('reexecutar mesmo com resultado guardado')))];
+    if (list.queries.length) {
+      out.push(h('details', { class: 'card', open: !cur }, h('summary', null, _t`Consultas deste caso (${list.queries.length})`),
+        table({ rows: list.queries, rowKey: (r) => r.jobId, selected: M.oqlJob, onRow: (r) => { M.oqlJob = r.jobId; M.oqlPage = 1; M.oqlText = r.query; render(); }, cols: [
+          { k: 'state', label: _t('Estado'), help: 'mem.oqlState', render: (r) => ({ queued: _t('na fila'), running: _t('executando'), done: _t('concluída'), failed: _t('falhou'), cancelled: _t('cancelada') }[r.state] || r.state) },
+          { k: 'query', label: _t('Consulta'), help: 'mem.oql', mono: true },
+          { k: 'createdAt', label: _t('Pedida em'), help: 'mem.oqlState', render: (r) => new Date(r.createdAt).toLocaleString() }] })));
+    }
+    if (cur) {
+      out.push(h('h4', { text: _t('Resultado') }));
+      if (cur.hints && cur.hints.length) out.push(h('ul', { class: 'muted' }, cur.hints.map((x) => h('li', { text: x }))));
+      if (['queued', 'running', 'cancel_requested'].includes(cur.state)) out.push(h('p', { class: 'muted', text: (cur.progress && cur.progress.phase) || _t('na fila') }));
+      else if (cur.state === 'failed') out.push(h('div', { class: 'errbox', text: cur.error ? cur.error.message : _t('falhou') }));
+      else if (cur.columns && cur.columns.length) {
+        out.push(h('p', { class: 'muted', text: _t`${cur.total} linha(s)${cur.truncated ? _t(' (guardadas só as primeiras 5000)') : ''}${cur.durationMs ? _t` em ${fmtMs(cur.durationMs)}` : ''}.` }),
+          table({ rows: cur.rows, cols: cur.columns.map((c, i) => ({ k: String(i), label: c, help: 'mem.oqlResult', mono: true, render: (r) => r[i] })) }),
+          pager(cur, (p) => { M.oqlPage = p; render(); }));
+      } else out.push(h('p', { class: 'empty', text: cur.note || _t('A consulta não produziu tabela.') }), cur.mat && cur.mat.length ? h('pre', { class: 'text', text: cur.mat.join('\n') }) : null);
     }
     return out;
   }

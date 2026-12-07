@@ -23,12 +23,12 @@ The rules in `analysis/rules.mjs` produce findings on their own. Each one says w
 2. **Inferred wait cycle**: threads waiting for each other without the JVM declaring a deadlock (hypothesis).
 3. **Lock contention**: N threads waiting for a monitor or synchronizer, with the holding thread and what it is running.
 4. **Logging serializing the application**: the contention involves logging frames, such as a synchronous appender (hypothesis).
-5. **Wait with no known holder**: several threads wait for a lock that no thread appears to hold. Usually a dump without `-l`, or a lock released in the meantime.
+5. **Wait with no known holder**: several threads wait for a lock that no thread appears to hold. Usually a dump without `-l`, or a lock released in the meantime. When the dump already has `-l`, the next step no longer asks for `jstack -l`.
 6. **Waiting on class initialization**: threads stuck waiting for a `<clinit>`, with the thread that is inside it.
 
 **Threads and CPU** (two or more samples)
 
-7. **Repeated stack**: the same thread with the same stack in consecutive samples, pointing to a stuck thread or a hot loop.
+7. **Repeated stack**: the same thread with the same stack in consecutive samples, pointing to a stuck thread or a hot loop. Running threads, request workers and threads waiting on a lock another thread holds get one finding each; threads that only wait (schedulers, timers, housekeeping daemons) are grouped into a single observation. Idle shapes (NIO selectors holding their own monitors, acceptors in `socketAccept`, JDK 8 `TimerThread` and JBoss `EnhancedQueueExecutor` workers waiting for work) are not counted, unless another thread waits for a lock they hold.
 8. **CPU usage**: threads with a high ΔCPU (200 ms or more) between the first and the last sample.
 9. **Blocked event loop** (Netty/Reactor/WebFlux): an event loop thread outside the selector, running something blocking (hypothesis).
 10. **Busy Finalizer**: objects with `finalize()` piling up (hypothesis).
@@ -48,6 +48,7 @@ The rules in `analysis/rules.mjs` produce findings on their own. Each one says w
 21. **Class loader leak**: shows up as native memory growing in the *Class* category (finding 17), next to the loaded class count in Heap vs. native.
 22. **`-Xmx` above or close to the container limit**: the heap may grow to 85% or more of the container memory (or heap + native memory already past it), so the kernel may kill the process without an OutOfMemoryError. The limit comes from the javacore's cgroup section or the GC log (`-Xlog:os+container`); `-Xmx` from the javacore, NMT or GC log.
 23. **Container at its memory limit**: the javacore's cgroup counters say the container reached or came close to its limit, or its usage is at 90% or more of it (no example case: the counters only move when the limit is hit).
+24. **Many timers**: 20 or more live `java.util.Timer` threads in the last sample. Each Timer keeps one thread for its whole life; dozens usually mean one timer per connection, request or redeploy. The next step points to the OQL example "Live timers and what references them".
 
 ### What the views help you investigate
 
@@ -92,11 +93,12 @@ If `COPILOT_HOME` is set, use `$COPILOT_HOME/extensions/jvm-dump-analyzer`. Ther
 
 ## Workflow in the interface
 
-1. **Artifacts**: two ways to add files. **Upload files** (drag or choose; the canvas keeps a copy) works anywhere with no setup. **Use from a folder on your computer** browses the allowed folders, shows the type detected for each file and attaches the checked ones without copying them — best for large heap dumps. Text formats are triaged right away; heap dumps have a **Deep analysis** button.
+1. **Artifacts**: two ways to add files. **Upload files** (drag or choose; the canvas keeps a copy) works anywhere with no setup. **Use from a folder on your computer** browses the allowed folders, shows the type detected for each file and attaches the checked ones without copying them — best for large heap dumps. Text formats are triaged right away; heap dumps have a **Deep analysis** button. Reports Eclipse MAT already produced (the Leak Suspects, System Overview or Top Components `.zip`, or any other MAT HTML report) can be attached too: the canvas reads the text of each section, masked, with no `.hprof` needed. Any other `.zip` must be extracted first.
+   In **Deep analysis** of an HPROF, pick the **MAT mode**: **quick** (default) produces only what the canvas queries (histogram, dominators, threads and objects referenced by frames); **full** adds MAT's standard reports. Measured reference: a 1.7 GB dump with 22 million objects took about 6 min in quick (Xmx 2g) and about 19 min with the standard reports (Xmx 8g). Full suggests an Xmx of 2.5× the dump (quick, 1.2×): with 2g that dump's standard reports did not finish in 35 min; with 4g and the indexes reused they took 23 min, 16 of them in Top Components. Asking for full after quick reuses the indexes and does not re-index.
 2. **Overview**: what we know, what we don't know, what these artifacts don't tell, and the next step. It also shows samples, coverage and the platform profile (JBoss EAP, WebSphere, Spring Boot or generic).
 3. **Threads**: filters, sorting, search inside stacks and grouping by stack. The thread detail shows the frames, locks, links and the same thread in the other samples.
 4. **Locks**: graph and table. Separates the deadlock declared by the JVM from the inferred cycle.
-5. **Memory**: classes (with Δ between histograms), dominators and **memory to code** (object → frame → thread, with a typed link).
+5. **Memory**: classes (with Δ between histograms), dominators and **memory to code** (object → frame → thread, with a typed link). **MAT reports** shows the sections of imported reports or of those produced in full mode; sections that may quote the command line, system properties or String contents stay closed, are marked sensitive and never go to the agent. **OQL query** queries heap objects with MAT's language (see [OQL queries](#oql-queries)).
 6. **Findings**: all of them follow the same evidence contract. They can be reviewed, opened with **See evidence** and exported.
 
 Extra views:
@@ -152,10 +154,12 @@ The last question and presentation for each case/panel are stored in `extension-
 | `create_case` | Creates a case |
 | `list_cases` | Lists the cases |
 | `add_artifact` | Attaches a file by path, only inside the folders the user allowed |
-| `analyze` | `triagem` (immediate triage) or `aprofundar` (deep analysis with MAT) |
+| `analyze` | `triagem` (immediate triage) or `aprofundar` (deep analysis with MAT); for HPROF, `matMode` `rapido` (quick, default) or `completo` (full) |
+| `run_oql` | Queues an OQL query over an HPROF already deepened (no re-indexing) |
+| `get_oql` | Lists the case's OQL queries and the examples; with `jobId`, the paged result in the agent projection |
 | `get_status` | State of the case's artifacts and jobs |
 | `get_overview` | The case overview |
-| `query` | Queries: `threads`, `stacks`, `locks`, `classes`, `findings`, `links`, `dominators`, `objects`, `paths`, `native` (heap vs. native memory, same content as the view) |
+| `query` | Queries: `threads`, `stacks`, `locks`, `classes`, `findings`, `links`, `dominators`, `objects`, `paths`, `native` (heap vs. native memory, same content as the view), `matreport` (sections of MAT reports; sensitive ones come with the title only) |
 | `get_thread` | Detail of one thread |
 | `focus` | Takes the user's panel to the evidence |
 | `present_answer` | Shows an answer and a paused walk-through of highlights; enables guided visual navigation |
@@ -168,7 +172,7 @@ The action parameter values (`triagem`, `aprofundar`, and finding statuses such 
 
 Through the actions, the agent only receives allowlisted metadata:
 - **receives:** classes, counts, bytes, states, method frames and sanitized, masked thread names;
-- **never receives:** String literals, system properties, ENVINFO, file paths or raw dump text.
+- **never receives:** String literals, system properties, ENVINFO, file paths or raw dump text. In OQL results only numbers, addresses (`0x…`) and class names of the heap (or of a package it has) pass; any other value arrives as `«texto omitido»`. In MAT reports, labels such as `java.lang.String @ 0x… <value>` lose the value.
 
 **Revealing** unmasked values only works in the browser. The result is not saved and is recorded in the case log.
 
@@ -184,16 +188,48 @@ Through the actions, the agent only receives allowlisted metadata:
 
 By default, deep analysis uses a container: MAT 1.17 for HPROF and jdmpview for PHD. The container mounts the dump read-only and works in the case's private folder. Before starting, the preflight measures disk, Docker memory and RAM; if they are over budget, the job doesn't start and the interface shows the figures.
 
-The image is built automatically on the first deep analysis, from `heap/docker/`. Base: `ibm-semeru-runtimes:open-21-jdk`. The build downloads MAT 1.17.0 from `download.eclipse.org` and checks its pinned sha256; only the build uses the network. The tag is `jda-mat:1.17-<hash of the context files>`, so editing a script produces a new image. Jobs run with `--network none`. The image only supports amd64.
+The image is built automatically on the first deep analysis, from `heap/docker/`. Base: `ibm-semeru-runtimes:open-21-jdk`. The build downloads MAT 1.17.0 from `download.eclipse.org` and checks its pinned sha256; only the build uses the network. The tag is `jda-mat:1.17-<hash of the context files>`, so editing a script produces a new image. When only the scripts change and an engine image with the same MAT is already here (label `jda.mat` with the sha256, or an earlier `jda-mat:1.17-*`), the new image is layered over it by copying the scripts only, in seconds and with no network: useful behind proxies that intercept TLS, where the MAT download fails (`curl` exit 60). Jobs run with `--network none`. The image only supports amd64.
 
 Contents of `heap/docker/`:
-- `run-mat.sh`: opens the HPROF once with the `jda.xml` Spec report (histogram, dominators, threads, suspects) and writes `report.zip` and `heap.threads`. It then runs an OQL query for the local objects of each frame, reusing the indexes, and writes `locals.csv`. MAT's indexes live in `/out/work`, inside the case folder.
+- `run-mat.sh <hprof> <xmx> [rapido|completo]`: opens the HPROF once with the `jda.xml` Spec report (histogram, dominators, threads, suspects) and writes `report.zip` and `heap.threads`. It then runs an OQL query for the local objects of each frame, reusing the indexes, and writes `locals.csv`. In `completo` (full) mode it also produces `org.eclipse.mat.api:suspects`, `overview` and `top_components` in `/out/reports`. MAT's indexes live in `/out/work`, inside the case folder, and **are kept between analyses of the same file revision** (redo, mode change and OQL do not re-index).
+- Indexes next to the dump: if the `.hprof` folder already has the indexes of an earlier MAT run (`<name>.index`, `<name>.a2s.index`, …, `<name>.threads`) newer than the dump, they are copied into `/out/work` and MAT skips indexing. The phase reads "reusing the existing indexes" and the result records `reusedIndexes` (`source` or `previous`).
+- `run-oql.sh <hprof> <xmx> <job>`: runs one OQL query over the indexes in `/out/work` and writes `/out/oql/<job>/result.csv` (or `error.txt` with MAT's error lines). The 20 most recent queries per heap are kept.
 - `run-phd.sh` + `phd.cmds`: `jdmpview` with `info class`, which produces `phd-info.txt`.
 - Protocol with the extension: `JDA-PHASE`, `JDA-WARN` and `JDA-DONE` on stdout. Exit code 137 or `OutOfMemoryError` is treated as running out of memory.
 
 If Docker isn't available, **Deep analysis** replies with the reason for HPROF, and for PHD without a local jdmpview. The state also appears in **Settings → Environment health**. Text triage works without Docker.
 
 For PHD, you can also set the absolute path of a trusted, already installed `jdmpview` in **Settings → Heap engine**. With that path, PHD runs locally, outside the container, without network isolation or Docker resource limits; clear the field to go back to Docker. HPROF keeps using MAT in Docker. Results stay in the case's private folder.
+
+## OQL queries
+
+OQL (Object Query Language) is Eclipse MAT's query language: `SELECT columns FROM class alias WHERE condition`. In the canvas it runs in the same engine queue, over the indexes the deep analysis left, with no re-indexing; opening the indexes takes about 20 s and scanning millions of objects takes a few minutes. It needs an HPROF already deepened.
+
+In **Memory → OQL query**, pick an example or write the query, click **Run query** and follow its state in **Queries of this case**. The same query reuses the stored result unless you tick re-run.
+
+Example used in the validation on a JBoss with many `Timer-N` threads: what references each `java.util.Timer`?
+
+```sql
+SELECT classof(r).@name AS referenciador, toHex(r.@objectAddress) AS endereco
+  FROM OBJECTS ( SELECT OBJECTS inbounds(t) FROM java.util.Timer t ) r
+```
+
+On the 1.7 GB heap it answered in 22 s with 217 rows: half of them `com.ibm.db2.jcc.t4.T4XAConnection`, that is, one timer per XA connection of the DB2 driver. To see the class loaders of those threads:
+
+```sql
+SELECT toHex(t.@objectAddress) AS endereco, t.@retainedHeapSize AS retido,
+       t.contextClassLoader.@displayName AS classloader
+  FROM java.util.TimerThread t
+```
+
+Rules of MAT's batch mode, checked by the canvas:
+- `SELECT` only, one query at a time, up to 4000 characters;
+- literals in **double** quotes (single quotes never match);
+- `COUNT`, `SUM` and other aggregates produce no table: list the rows and read the total;
+- `SELECT *` returns just the object list: project columns (`toHex(x.@objectAddress)`, `x.@retainedHeapSize`, `x.@length`, `classof(x).@name`, fields by name such as `m.size`);
+- up to 5000 rows kept; cells masked and cut at 2000 characters.
+
+Through the agent: `run_oql` `{caseId, query}` then `get_oql` `{caseId, jobId}`; in standalone, `POST /api/cases/<id>/oql` and `GET /api/cases/<id>/oql?job=<jobId>`. The skill's client sends `X-JDA-Agent: 1` and the server applies the agent projection (no text values).
 
 ## Standalone mode
 

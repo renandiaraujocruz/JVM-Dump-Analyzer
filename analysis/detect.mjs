@@ -4,6 +4,7 @@ import { looksLikeJavacore } from './javacore.mjs';
 import { looksLikeHistogram } from './histogram.mjs';
 import { looksLikeJsonThreadDump } from './threaddump-json.mjs';
 import { looksLikeGcLog, looksLikeNmt } from './gclog-nmt.mjs';
+import { zipNamesFromHead, looksLikeMatReportNames } from '../heap/mat-report.mjs';
 import { tr } from '../i18n/server.mjs';
 
 // Adapter matrix: what each artifact type can provide. "partial" and "unavailable" always come with a reason.
@@ -14,6 +15,7 @@ export const ADAPTERS = {
   histogram: { label: tr('Histograma de classes'), level: 'triage', status: 'supported' },
   gclog: { label: tr('GC log (unificado)'), level: 'triage', status: 'supported' },
   nmt: { label: tr('Native Memory Tracking'), level: 'triage', status: 'supported' },
+  'mat-report': { label: tr('Relatório do Eclipse MAT (zip)'), level: 'triage', status: 'partial', reason: tr('Relatório já gerado pelo MAT: o canvas mostra o texto das seções (mascarado), sem consultar os objetos; para consultar, anexe o .hprof e aprofunde.') },
   hprof: { label: tr('Heap dump HPROF (HotSpot)'), level: 'deep', status: 'supported' },
   phd: { label: tr('Portable Heap Dump (OpenJ9)'), level: 'deep', status: 'partial', reason: tr('PHD não tem valores de campos nem raízes de thread; só ranking por classe (instâncias e bytes rasos).') },
   jfr: { label: tr('Java Flight Recorder'), level: 'deep', status: 'partial', reason: tr('Lidos apenas eventos de amostra de alocação e de execução.') },
@@ -38,7 +40,11 @@ export function detectBuffer(buf) {
   if (head.startsWith('FLR\0')) return 'jfr';
   if (head.startsWith('\x7fELF') || head.startsWith('MDMP')) return 'systemdump';
   if (buf[0] === 0x1f && buf[1] === 0x8b) return { unsupported: tr('arquivo gzip: descompacte antes de anexar') };
-  if (head.startsWith('PK\x03\x04')) return { unsupported: tr('arquivo zip: extraia antes de anexar') };
+  if (head.startsWith('PK\x03\x04')) {
+    // MAT writes its reports as zips (index.html, toc.html, pages/); any other zip still has to be extracted.
+    if (looksLikeMatReportNames(zipNamesFromHead(buf))) return 'mat-report';
+    return { unsupported: tr('arquivo zip: extraia antes de anexar (só relatórios do Eclipse MAT são lidos como zip)') };
+  }
   const text = buf.toString('utf8');
   if (looksLikeJavacore(text)) return 'javacore';
   if (looksLikeJsonThreadDump(text)) return 'threaddump-json';
@@ -46,5 +52,5 @@ export function detectBuffer(buf) {
   if (looksLikeHotspot(text)) return 'threaddump-hotspot';
   if (looksLikeHistogram(text)) return 'histogram';
   if (looksLikeGcLog(text)) return 'gclog';
-  return { unsupported: tr('formato não reconhecido (esperado: thread dump, javacore, histograma, GC log, NMT, hprof, phd ou jfr)') };
+  return { unsupported: tr('formato não reconhecido (esperado: thread dump, javacore, histograma, GC log, NMT, hprof, phd, jfr ou relatório zip do MAT)') };
 }

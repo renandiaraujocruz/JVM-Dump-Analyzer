@@ -6,13 +6,15 @@ import { parseHistogram } from './histogram.mjs';
 import { parseJsonThreadDump } from './threaddump-json.mjs';
 import { parseGcLog, parseNmt } from './gclog-nmt.mjs';
 import { ADAPTERS } from './detect.mjs';
+import { parseMatReportZip } from '../heap/mat-report.mjs';
+import path from 'node:path';
 import { tr } from '../i18n/server.mjs';
 
 export const TEXT_LIMIT = 512 * 1024 * 1024;
 // Bump when a parser starts extracting something new: stored triage results of an older version are redone
 // (when the original is still reachable) the next time the case is opened.
 // 2: javacore -Xmx / cgroup figures, GC log recent floor / heap max / container limit.
-export const TRIAGE_VERSION = 2;
+export const TRIAGE_VERSION = 3;
 
 export function parseText(type, text, { artifactId, label, time = null }) {
   switch (type) {
@@ -29,8 +31,15 @@ export function parseText(type, text, { artifactId, label, time = null }) {
 export function isTriageType(type) { return ADAPTERS[type] && ADAPTERS[type].level === 'triage'; }
 export function isDeepType(type) { return type === 'hprof' || type === 'phd'; }
 
+export const ZIP_LIMIT = 256 * 1024 * 1024;
+
 export async function triageFile(file, artifact) {
   const st = await fsp.stat(file);
+  if (artifact.type === 'mat-report') {
+    if (st.size > ZIP_LIMIT) throw Object.assign(new Error(tr`relatório zip acima de ${ZIP_LIMIT / 1024 ** 2} MiB`), { code: 'too_large' });
+    const rep = parseMatReportZip(await fsp.readFile(file), { fileName: artifact.fileName || path.basename(file) });
+    return { matReport: { ...rep, artifactId: artifact.id, label: artifact.label } };
+  }
   if (st.size > TEXT_LIMIT) throw Object.assign(new Error(tr`arquivo de texto acima de ${TEXT_LIMIT / 1024 ** 2} MiB`), { code: 'too_large' });
   const text = await fsp.readFile(file, 'utf8');
   const r = parseText(artifact.type, text, { artifactId: artifact.id, label: artifact.label, time: artifact.time || null });

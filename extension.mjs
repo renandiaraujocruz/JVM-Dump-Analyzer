@@ -73,7 +73,9 @@ const actionHandlers = {
     const a = await app.addArtifactByPath(input.caseId, { path: input.path, label: input.label }, 'agente');
     return { ...P.pArtifact(a), duplicate: !!a.duplicate };
   }),
-  analyze: ({ input }) => call(async (app) => (await app.analyze(need(input, 'caseId').caseId, { artifactIds: input.artifactIds, level: input.level || 'triagem', force: !!input.force })).map(pAnalyze)),
+  analyze: ({ input }) => call(async (app) => (await app.analyze(need(input, 'caseId').caseId, { artifactIds: input.artifactIds, level: input.level || 'triagem', force: !!input.force, matMode: input.matMode || 'rapido' })).map(pAnalyze)),
+  run_oql: ({ input }) => call((app) => { need(input, 'caseId', 'query'); return app.runOql(input.caseId, { query: input.query, artifactId: input.artifactId, force: !!input.force }, 'agente'); }),
+  get_oql: ({ input }) => call((app) => app.getOql(need(input, 'caseId').caseId, { jobId: input.jobId, page: input.page, pageSize: input.pageSize, forAgent: true })),
   get_status: ({ input }) => call(async (app) => pStatus(await app.status(need(input, 'caseId').caseId))),
   get_overview: ({ input }) => call((app) => app.getOverview(need(input, 'caseId').caseId)),
   query: ({ input }) => call((app) => { need(input, 'caseId', 'kind'); const { caseId, ...rest } = input; return app.query(caseId, rest); }),
