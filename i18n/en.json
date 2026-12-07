@@ -436,7 +436,7 @@
  "Histograma de classes": "Class histogram",
  "Heap em uso por classe (bytes rasos), sem gerar dump completo.": "Heap in use per class (shallow bytes), without producing a full dump.",
  "Heap antes/depois de cada GC, heap comprometido, pausas e piso após Full GC.": "Heap before/after each GC, committed heap, pauses and floor after Full GC.",
- "java -Xlog:gc:file=gc.log:time,uptime,level,tags …   (JDK 9+; na inicialização)": "java -Xlog:gc:file=gc.log:time,uptime,level,tags …   (JDK 9+; at startup)",
+ "java -Xlog:gc:file=gc.log:time,uptime,level,tags …   (JDK 9+)   ou, no JDK 8:   java -Xloggc:gc.log -XX:+PrintGCDetails -XX:+PrintGCDateStamps -XX:+PrintGCTimeStamps …   (na inicialização)": "java -Xlog:gc:file=gc.log:time,uptime,level,tags …   (JDK 9+)   or, on JDK 8:   java -Xloggc:gc.log -XX:+PrintGCDetails -XX:+PrintGCDateStamps -XX:+PrintGCTimeStamps …   (at startup)",
  "NMT (2 coletas ou mais)": "NMT (2 or more collections)",
  "Memória comprometida por categoria (heap, threads, classes, JIT, GC…), -Xmx, nº de threads e classes; crescimento entre coletas.": "Committed memory by category (heap, threads, classes, JIT, GC…), -Xmx, number of threads and classes; growth between collections.",
  "java -XX:NativeMemoryTracking=summary …   e depois: jcmd <pid> VM.native_memory summary  (repita após um intervalo)": "java -XX:NativeMemoryTracking=summary …   then: jcmd <pid> VM.native_memory summary  (repeat after an interval)",

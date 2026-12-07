@@ -1468,7 +1468,7 @@ for (const el of document.querySelectorAll('[data-i18n-attr]')) for (const a of 
       [_t('Thread dump'), S0.threadDump, _t('Número de threads e estados; estimativa de reserva de pilha.'), 'jcmd <pid> Thread.print -l'],
       [_t('Heap dump'), S0.heapDump, _t('Heap em uso (objetos vivos), classes com instâncias, maiores retentores.'), 'jcmd <pid> GC.heap_dump /caminho/heap.hprof'],
       [_t('Histograma de classes'), S0.histogram, _t('Heap em uso por classe (bytes rasos), sem gerar dump completo.'), 'jcmd <pid> GC.class_histogram'],
-      ['GC log', S0.gcLog, _t('Heap antes/depois de cada GC, heap comprometido, pausas e piso após Full GC.'), _t('java -Xlog:gc:file=gc.log:time,uptime,level,tags …   (JDK 9+; na inicialização)')],
+      ['GC log', S0.gcLog, _t('Heap antes/depois de cada GC, heap comprometido, pausas e piso após Full GC.'), _t('java -Xlog:gc:file=gc.log:time,uptime,level,tags …   (JDK 9+)   ou, no JDK 8:   java -Xloggc:gc.log -XX:+PrintGCDetails -XX:+PrintGCDateStamps -XX:+PrintGCTimeStamps …   (na inicialização)')],
       [_t('NMT (2 coletas ou mais)'), has(S0.nmt), _t('Memória comprometida por categoria (heap, threads, classes, JIT, GC…), -Xmx, nº de threads e classes; crescimento entre coletas.'), _t('java -XX:NativeMemoryTracking=summary …   e depois: jcmd <pid> VM.native_memory summary  (repita após um intervalo)')],
       [_t('javacore (OpenJ9)'), S0.javacore, _t('Heap total/em uso/livre, memória nativa por componente e limites do contêiner.'), _t('jcmd <pid> Dump.java   ou   kill -3 <pid>')],
     ];
