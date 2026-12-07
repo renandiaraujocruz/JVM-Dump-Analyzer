@@ -168,7 +168,7 @@
   "nmt.after":{"t":"After","what":"Committed in the last NMT collection.","read":"Compare it with «Before»."},
   "nmt.delta":{"t":"Change","what":"After − before, in bytes and as a percentage.","read":"An increase in a native category is highlighted; a decrease is shown in green.","notProve":"Two collections show a change, not a trend."},
   "nat.sources":{"t":"Sources for this view","what":"The six file types that feed this view, whether they are in the case, what each one adds and how to collect it.","read":"To investigate process memory, the useful minimum is a GC log + two NMT collections taken some time apart; the heap dump answers «what» inside the heap.","pitfall":"NMT and the GC log need options at JVM startup; they can't be turned on later without a restart."},
-  "nat.gc":{"t":"GC log","what":"GC pauses read from the unified log (-Xlog:gc).","read":"See the overhead and the floor after Full GC.","source":"«GC(n) Pause …» lines."},
+  "nat.gc":{"t":"GC log","what":"GC pauses read from the unified log (-Xlog:gc, JDK 9+) or from the JDK 8 format (-Xloggc with -XX:+PrintGCDetails; Parallel, CMS and G1).","read":"See the overhead and the floor after Full GC.","source":"«GC(n) Pause …» lines of the unified log; on JDK 8, «[GC …» and «[Full GC …» events (initial mark and remark only count in the pause time; concurrent phases are left out)."},
   "gc.count":{"t":"Pauses","what":"Number of GC pauses in the log; in parentheses, the Full ones.","read":"Frequent Full GCs indicate an undersized heap or a leak."},
   "gc.total":{"t":"Total pause time","what":"Sum of the pauses.","read":"Divide it by the log period to get the overhead."},
   "gc.max":{"t":"Longest pause","what":"The longest pause.","read":"Compare it with the request timeout."},

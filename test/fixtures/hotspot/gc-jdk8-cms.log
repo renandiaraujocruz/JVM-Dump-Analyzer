@@ -1,0 +1,17 @@
+Java HotSpot(TM) 64-Bit Server VM (25.392-b08) for linux-amd64 JRE (1.8.0_392-b08), built on Oct 17 2023 10:00:00 by "java_re" with gcc 7.3.0
+Memory: 4k page, physical 8388608k(4194304k free), swap 0k(0k free)
+CommandLine flags: -XX:InitialHeapSize=268435456 -XX:MaxHeapSize=268435456 -XX:+UseConcMarkSweepGC -XX:+UseParNewGC -XX:+PrintGC -XX:+PrintGCDateStamps -XX:+PrintGCDetails -XX:+PrintGCTimeStamps -XX:+UseCompressedClassPointers -XX:+UseCompressedOops
+1.200: [GC (Allocation Failure) 1.200: [ParNew: 69952K->8704K(78656K), 0.0123456 secs] 69952K->12000K(253440K), 0.0125000 secs] [Times: user=0.03 sys=0.01, real=0.01 secs] 
+2.400: [GC (Allocation Failure) 2.400: [ParNew: 78656K->8704K(78656K), 0.0200000 secs] 81952K->30000K(253440K), 0.0201000 secs] [Times: user=0.06 sys=0.01, real=0.02 secs] 
+3.000: [GC (CMS Initial Mark) [1 CMS-initial-mark: 21296K(174784K)] 50000K(253440K), 0.0020000 secs] [Times: user=0.00 sys=0.01, real=0.00 secs] 
+3.002: [CMS-concurrent-mark-start]
+3.050: [CMS-concurrent-mark: 0.048/0.048 secs] [Times: user=0.15 sys=0.01, real=0.05 secs] 
+3.050: [CMS-concurrent-preclean-start]
+3.052: [CMS-concurrent-preclean: 0.002/0.002 secs] [Times: user=0.00 sys=0.01, real=0.00 secs] 
+3.060: [GC (CMS Final Remark) [YG occupancy: 30000 K (78656 K)]3.060: [Rescan (parallel) , 0.0050000 secs]3.065: [weak refs processing, 0.0001000 secs]3.065: [class unloading, 0.0010000 secs]3.066: [scrub symbol table, 0.0005000 secs]3.067: [scrub string table, 0.0002000 secs][1 CMS-remark: 21296K(174784K)] 51296K(253440K), 0.0080000 secs] [Times: user=0.03 sys=0.01, real=0.01 secs] 
+3.068: [CMS-concurrent-sweep-start]
+3.080: [CMS-concurrent-sweep: 0.012/0.012 secs] [Times: user=0.03 sys=0.01, real=0.01 secs] 
+3.600: [GC (Allocation Failure) 3.600: [ParNew: 78656K->8704K(78656K), 0.0300000 secs] 99952K->60000K(253440K), 0.0301000 secs] [Times: user=0.09 sys=0.01, real=0.03 secs] 
+5.000: [Full GC (Allocation Failure) 5.000: [CMS5.400: [CMS-concurrent-mark: 0.400/0.400 secs] [Times: user=1.20 sys=0.01, real=0.40 secs] 
+ (concurrent mode failure): 170000K->160000K(174784K), 0.5000000 secs] 240000K->160000K(253440K), [Metaspace: 30000K->30000K(1077248K)], 0.5012345 secs] [Times: user=1.50 sys=0.01, real=0.50 secs] 
+7.000: [Full GC (System.gc()) 7.000: [CMS: 165000K->162000K(174784K), 0.4000000 secs] 200000K->162000K(253440K), [Metaspace: 30000K->30000K(1077248K)], 0.4000100 secs] [Times: user=1.20 sys=0.01, real=0.40 secs] 

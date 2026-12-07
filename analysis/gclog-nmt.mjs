@@ -1,15 +1,91 @@
-// GC log (JDK 9+ unified logging, -Xlog:gc) and Native Memory Tracking summary (jcmd VM.native_memory summary).
-// Both feed the "Heap vs. Nativo" view. Only numbers and phase names are kept.
+// GC log (JDK 9+ unified logging, -Xlog:gc, and the JDK 8 -Xloggc format) and Native Memory Tracking summary
+// (jcmd VM.native_memory summary). Both feed the "Heap vs. Nativo" view. Only numbers and phase names are kept.
 import { tr } from '../i18n/server.mjs';
 
+// JDK 8 (-Xloggc with -XX:+PrintGCDetails / -XX:+PrintGCDateStamps / -XX:+PrintGCTimeStamps): an event starts at the
+// beginning of a line, after the optional date and uptime stamps ("2026-12-06T10:00:01.234+0000: 1.234: [GC (…").
+// Locales with a decimal comma print "1,234:" and "0,0123 secs".
+const J8_DATE = '\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\d[.,]\\d+[+-]\\d{4}';
+const J8_UP = '\\d+[.,]\\d+';
+const J8_START = new RegExp(`^(?:(${J8_DATE}): )?(?:(${J8_UP}): )?\\[(Full GC|GC)\\b`);
+
 export function looksLikeGcLog(text) {
-  return /^\[[^\]]*\]\[(?:info|debug)\]\[gc[\],]/m.test(text) || /\bGC\(\d+\) Pause /.test(text);
+  return /^\[[^\]]*\]\[(?:info|debug)\]\[gc[\],]/m.test(text) || /\bGC\(\d+\) Pause /.test(text) || looksLikeJdk8GcLog(text);
+}
+
+function looksLikeJdk8GcLog(text) {
+  return new RegExp(`^(?:${J8_DATE}: )?(?:${J8_UP}: )?\\[(?:Full GC|GC)\\b[^\\n]*\\d[.,]?\\d* secs\\]`, 'm').test(text);
 }
 
 const UNIT = { B: 1, K: 1024, M: 1024 ** 2, G: 1024 ** 3 };
+const num = (s) => Number(String(s).replace(',', '.'));
+const bytes = (n, u) => Math.round(num(n) * UNIT[u || 'K']);
+
+/**
+ * JDK 8 GC log, Parallel, CMS and G1. Lines that start with whitespace belong to the event above (G1 details,
+ * "[Times: …]", CMS "(concurrent mode failure)"). Concurrent phases ("[CMS-concurrent-…", "[GC concurrent-…") are
+ * not pauses and are skipped. CMS initial mark / remark and G1 remark are pauses without "before->after": they count
+ * in the pause time but not in the heap series.
+ */
+function parseJdk8Pauses(text) {
+  const records = [];
+  let cur = null;
+  for (const line of text.split(/\r\n|\n|\r/)) {
+    if (/^\s/.test(line)) { if (cur) cur.body += ` ${line.trim()}`; continue; }
+    cur = null;
+    const m = J8_START.exec(line);
+    if (!m) continue;
+    cur = { date: m[1] || null, up: m[2] || null, body: line.slice(m[0].length - m[3].length - 1) };
+    records.push(cur);
+  }
+  const pauses = [];
+  let t0 = null;
+  const N = '(\\d+(?:[.,]\\d+)?)([BKMG])?';
+  for (const r of records) {
+    // Kind: "Full GC (Ergonomics)", "GC (Allocation Failure)", "GC pause (G1 Evacuation Pause) (young)", "GC remark", "GC cleanup".
+    const k = /^\[((?:Full GC|GC(?: pause| remark| cleanup)?)(?:\s*\((?:[^()]|\([^()]*\))*\))*)/.exec(r.body);
+    if (!k || /^\[GC (?:concurrent|ref-proc)/.test(r.body)) continue;
+    const body = r.body.replace(/\[Times:[^\]]*\]/g, '').replace(/\[(?:Metaspace|PSPermGen|CMS Perm|Perm|PS Perm|Class Space)\s*:[^\]]*\]/g, '');
+    const secs = [...body.matchAll(/(\d+(?:[.,]\d+)?) secs\]/g)];
+    if (!secs.length) continue;
+    let before = null; let after = null; let heap = null;
+    // G1 with details: "[Eden: … Heap: 24.0M(256.0M)->5120.0K(256.0M)]".
+    const g1 = new RegExp(`Heap: ${N}\\(${N}\\)->${N}\\(${N}\\)`).exec(body);
+    if (g1) {
+      before = bytes(g1[1], g1[2]); after = bytes(g1[5], g1[6]); heap = bytes(g1[7], g1[8]);
+    } else {
+      // Parallel / CMS / G1 without details: the last "a->b(c)" outside the generation brackets is the whole heap.
+      const tri = [...body.matchAll(new RegExp(`${N}->${N}\\(${N}\\)`, 'g'))].pop();
+      if (tri) {
+        before = bytes(tri[1], tri[2]); after = bytes(tri[3], tri[4]); heap = bytes(tri[5], tri[6]);
+      } else {
+        // CMS initial mark / remark: only "occupancy(size)" of the whole heap.
+        const occ = [...body.matchAll(new RegExp(`\\] ${N}\\(${N}\\)`, 'g'))].pop();
+        if (occ) heap = bytes(occ[3], occ[4]);
+      }
+    }
+    let uptimeS = r.up != null ? num(r.up) : null;
+    let time = null;
+    if (r.date) {
+      time = r.date;
+      if (uptimeS == null) {
+        // Only date stamps: seconds since the first event, so the period and the chart still work.
+        const ms = Date.parse(r.date.replace(',', '.').replace(/([+-]\d\d)(\d\d)$/, '$1:$2'));
+        if (!Number.isNaN(ms)) { if (t0 == null) t0 = ms; uptimeS = (ms - t0) / 1000; }
+      }
+    }
+    pauses.push({
+      gc: pauses.length, uptimeS, time, kind: k[1].trim(),
+      beforeBytes: before, afterBytes: after, heapBytes: heap,
+      pauseMs: Math.round(num(secs[secs.length - 1][1]) * 1e6) / 1e3,
+    });
+  }
+  const mx = /-XX:MaxHeapSize=(\d+)/.exec(text);
+  return { pauses, heapMaxBytes: mx ? Number(mx[1]) : null, datesOnly: pauses.length > 0 && records.every((r) => !r.up) && records.some((r) => r.date) };
+}
 
 export function parseGcLog(text, { artifactId = 'a', label = 'GC log' } = {}) {
-  const pauses = [];
+  let pauses = [];
   // G1 writes several parenthesised causes in a row: "Pause Young (Normal) (G1 Evacuation Pause) 13M->13M(252M) 5.2ms".
   // A cause may itself contain parentheses: "Pause Full (System.gc()) 6M->6M(27M) 5.4ms".
   const re = /^((?:\[[^\]]*\])+)\s*GC\((\d+)\) (Pause [^\d(]+?(?:\s*\((?:[^()]|\([^()]*\))*\))*)\s+(\d+)([BKMG])->(\d+)([BKMG])\((\d+)([BKMG])\)\s+([\d.]+)ms/;
@@ -27,22 +103,31 @@ export function parseGcLog(text, { artifactId = 'a', label = 'GC log' } = {}) {
       pauseMs: Number(m[10]),
     });
   }
+  let format = 'unified';
+  let jdk8 = null;
+  if (!pauses.length && looksLikeJdk8GcLog(text)) {
+    jdk8 = parseJdk8Pauses(text);
+    pauses = jdk8.pauses;
+    format = 'jdk8';
+  }
   // Optional lines (JDK 17+ "-Xlog:gc*" / "-Xlog:os+container"): "Heap Max Capacity: 64M", "Memory Limit is: 268435456"
   const cap = /Heap Max Capacity:\s*(\d+)([BKMG])/.exec(text);
   const lim = /Memory Limit is:\s*(\d+)/.exec(text);
-  const full = pauses.filter((p) => /Full/.test(p.kind));
+  // Pauses with heap occupancy (JDK 8 CMS initial mark / remark and G1 remark have none).
+  const sized = pauses.filter((p) => p.afterBytes != null);
+  const full = sized.filter((p) => /Full/.test(p.kind));
   // The floor of the last quarter of the log: lowest occupancy right after a GC, against the heap size then.
-  const recent = pauses.slice(-Math.max(1, Math.ceil(pauses.length / 4)));
+  const recent = sized.slice(-Math.max(1, Math.ceil(sized.length / 4)));
   const recentFloor = recent.length ? Math.min(...recent.map((p) => p.afterBytes)) : null;
   const recentHeap = recent.length ? Math.max(...recent.map((p) => p.heapBytes)) : null;
   const total = pauses.reduce((s, p) => s + p.pauseMs, 0);
-  const span = pauses.length > 1 && pauses[0].uptimeS != null ? Math.round((pauses[pauses.length - 1].uptimeS - pauses[0].uptimeS) * 1000) / 1000 : null;
-  const last = pauses[pauses.length - 1] || null;
+  const span = pauses.length > 1 && pauses[0].uptimeS != null && pauses[pauses.length - 1].uptimeS != null ? Math.round((pauses[pauses.length - 1].uptimeS - pauses[0].uptimeS) * 1000) / 1000 : null;
+  const last = sized[sized.length - 1] || null;
   const afterFull = full.map((p) => p.afterBytes);
   let risingFloor = afterFull.length >= 3;
   for (let i = 1; i < afterFull.length; i++) if (afterFull[i] <= afterFull[i - 1]) risingFloor = false;
   return {
-    id: `${artifactId}-g0`, artifactId, label, kind: 'gclog', pauses,
+    id: `${artifactId}-g0`, artifactId, label, kind: 'gclog', format, pauses,
     summary: {
       count: pauses.length, fullCount: full.length, totalPauseMs: Math.round(total * 10) / 10,
       maxPauseMs: pauses.reduce((m, p) => Math.max(m, p.pauseMs), 0),
@@ -52,11 +137,16 @@ export function parseGcLog(text, { artifactId = 'a', label = 'GC log' } = {}) {
       lastHeapBytes: last ? last.heapBytes : null,
       floorsAfterFull: afterFull,
       recentCount: recent.length, recentFloorBytes: recentFloor, recentHeapBytes: recentHeap,
-      heapMaxBytes: cap ? Number(cap[1]) * UNIT[cap[2]] : null,
+      heapMaxBytes: cap ? Number(cap[1]) * UNIT[cap[2]] : jdk8 ? jdk8.heapMaxBytes : null,
       containerLimitBytes: lim ? Number(lim[1]) : null,
     },
     capabilities: { pauses: pauses.length ? 'supported' : 'unavailable' },
-    limits: [tr('Somente linhas "GC(n) Pause …" do log unificado. Logs JDK 8 (-XX:+PrintGCDetails) e ZGC/Shenandoah («Garbage Collection …») não são lidos.')],
+    limits: format === 'jdk8'
+      ? [
+        tr('GC log do JDK 8 (-Xloggc com -XX:+PrintGCDetails): lidas as pausas de Parallel, CMS e G1; fases concorrentes não são pausas e ficam de fora. Remark e initial mark entram no tempo de pausa, mas não no gráfico do heap.'),
+        ...(jdk8.datesOnly ? [tr('O log só tem data (-XX:+PrintGCDateStamps): o tempo é contado a partir da primeira pausa, não do início da JVM.')] : []),
+      ]
+      : [tr('Somente linhas "GC(n) Pause …" do log unificado. Logs ZGC/Shenandoah («Garbage Collection …») não são lidos.')],
   };
 }
 

@@ -711,9 +711,9 @@ for (const el of document.querySelectorAll('[data-i18n-attr]')) for (const a of 
         { k: 'source', label: _t('Origem'), help: 'art.source', render: (a) => (a.source === 'path' ? h('span', { class: 'mono', title: a.path, text: _t('caminho (original intocado)') }) : _t('cópia enviada')) },
         { k: 'status', label: _t('Triagem'), help: 'art.status', render: (a) => statusCell(a) },
         { k: 'deep', label: _t('Aprofundar (MAT)'), help: 'art.deep', render: (a) => deepCell(a) },
-        { k: 'act', label: _t('Ações'), help: 'art.actions', render: (a) => h('div', { class: 'row' },
+        { k: 'act', label: _t('Ações'), help: 'art.actions', render: (a) => h('div', { class: 'cell-actions' },
           ['hprof', 'phd'].includes(a.type) ? null : h('button', { type: 'button', onclick: () => analyze([a.id], 'triagem'), text: _t('Reprocessar') }),
-          h('button', { type: 'button', onclick: () => requestDiscard(a.id), text: _t('Descartar…') })) },
+          h('button', { type: 'button', onclick: () => requestDiscard(a.id), text: _t('Descartar') })) },
       ], rows,
     }) : h('p', { class: 'empty', text: _t('Nenhum artefato ainda.') });
     return [
@@ -743,17 +743,19 @@ for (const el of document.querySelectorAll('[data-i18n-attr]')) for (const a of 
     const mode = modes[a.id] || (d && d.matMode) || 'rapido';
     const sameDone = d && d.state === 'done' && (a.type !== 'hprof' || (d.matMode || 'rapido') === mode);
     const lbl = sameDone ? _t('Refazer') : _t('Aprofundar');
-    const sel = a.type === 'hprof' ? h('label', { class: 'inline' }, _t('Modo '),
-      h('select', { 'aria-label': _t('Modo do MAT'), onchange: (e) => { modes[a.id] = e.target.value; render(); } },
-        h('option', { value: 'rapido', selected: mode === 'rapido', text: _t('Rápido: o que o canvas consulta') }),
-        h('option', { value: 'completo', selected: mode === 'completo', text: _t('Completo: + relatórios padrão do MAT (≈3x)') })),
-      helpBtn('art.matMode')) : null;
-    return h('div', null,
+    // Short option names keep the column narrow; the long description goes in the tooltip and in the help.
+    const MODE_HINT = { rapido: _t('Rápido: o que o canvas consulta'), completo: _t('Completo: + relatórios padrão do MAT (≈3x)') };
+    const sel = a.type === 'hprof' ? h('select', { 'aria-label': _t('Modo do MAT'), title: MODE_HINT[mode], onchange: (e) => { modes[a.id] = e.target.value; render(); } },
+      h('option', { value: 'rapido', selected: mode === 'rapido', title: MODE_HINT.rapido, text: _t('Rápido') }),
+      h('option', { value: 'completo', selected: mode === 'completo', title: MODE_HINT.completo, text: _t('Completo (≈3x)') })) : null;
+    return h('div', { class: 'cell-stack' },
       d && d.state === 'done' ? h('div', { text: a.type === 'hprof' ? _t`concluído (${MODE[d.matMode || 'rapido']})` : _t('concluído') }) : null,
       d && d.state === 'failed' ? h('div', { class: 'lk-não-atribuível', text: _t`falhou: ${d.error ? d.error.message : ''}` }) : null,
       d && d.state === 'cancelled' ? h('div', { class: 'muted', text: _t('cancelado') }) : null,
-      sel,
-      h('button', { type: 'button', class: sameDone ? null : 'primary', onclick: () => analyze([a.id], 'aprofundar', sameDone, a.type === 'hprof' ? mode : undefined), text: lbl }));
+      h('div', { class: 'cell-controls' },
+        sel,
+        h('button', { type: 'button', class: sameDone ? null : 'primary', onclick: () => analyze([a.id], 'aprofundar', sameDone, a.type === 'hprof' ? mode : undefined), text: lbl }),
+        sel ? helpBtn('art.matMode') : null));
   }
   async function analyze(ids, level, force, matMode) {
     try {
@@ -1575,7 +1577,7 @@ for (const el of document.querySelectorAll('[data-i18n-attr]')) for (const a of 
       [_t('Thread dump'), S0.threadDump, _t('Número de threads e estados; estimativa de reserva de pilha.'), 'jcmd <pid> Thread.print -l'],
       [_t('Heap dump'), S0.heapDump, _t('Heap em uso (objetos vivos), classes com instâncias, maiores retentores.'), 'jcmd <pid> GC.heap_dump /caminho/heap.hprof'],
       [_t('Histograma de classes'), S0.histogram, _t('Heap em uso por classe (bytes rasos), sem gerar dump completo.'), 'jcmd <pid> GC.class_histogram'],
-      ['GC log', S0.gcLog, _t('Heap antes/depois de cada GC, heap comprometido, pausas e piso após Full GC.'), _t('java -Xlog:gc:file=gc.log:time,uptime,level,tags …   (JDK 9+; na inicialização)')],
+      ['GC log', S0.gcLog, _t('Heap antes/depois de cada GC, heap comprometido, pausas e piso após Full GC.'), _t('java -Xlog:gc:file=gc.log:time,uptime,level,tags …   (JDK 9+)   ou, no JDK 8:   java -Xloggc:gc.log -XX:+PrintGCDetails -XX:+PrintGCDateStamps -XX:+PrintGCTimeStamps …   (na inicialização)')],
       [_t('NMT (2 coletas ou mais)'), has(S0.nmt), _t('Memória comprometida por categoria (heap, threads, classes, JIT, GC…), -Xmx, nº de threads e classes; crescimento entre coletas.'), _t('java -XX:NativeMemoryTracking=summary …   e depois: jcmd <pid> VM.native_memory summary  (repita após um intervalo)')],
       [_t('javacore (OpenJ9)'), S0.javacore, _t('Heap total/em uso/livre, memória nativa por componente e limites do contêiner.'), _t('jcmd <pid> Dump.java   ou   kill -3 <pid>')],
     ];

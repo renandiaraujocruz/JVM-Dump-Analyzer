@@ -13,7 +13,7 @@ export const ADAPTERS = {
   'threaddump-json': { label: tr('Thread dump JSON (Thread.dump_to_file)'), level: 'triage', status: 'supported' },
   javacore: { label: tr('javacore OpenJ9 / IBM'), level: 'triage', status: 'supported' },
   histogram: { label: tr('Histograma de classes'), level: 'triage', status: 'supported' },
-  gclog: { label: tr('GC log (unificado)'), level: 'triage', status: 'supported' },
+  gclog: { label: tr('GC log (unificado ou JDK 8)'), level: 'triage', status: 'supported' },
   nmt: { label: tr('Native Memory Tracking'), level: 'triage', status: 'supported' },
   'mat-report': { label: tr('Relatório do Eclipse MAT (zip)'), level: 'triage', status: 'partial', reason: tr('Relatório já gerado pelo MAT: o canvas mostra o texto das seções (mascarado), sem consultar os objetos; para consultar, anexe o .hprof e aprofunde.') },
   hprof: { label: tr('Heap dump HPROF (HotSpot)'), level: 'deep', status: 'supported' },

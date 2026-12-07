@@ -400,6 +400,12 @@ svg g[tabindex]:focus rect, svg g[tabindex]:focus-visible rect { stroke: var(--f
 .flame g:focus rect { stroke: var(--focus); stroke-width: 2; }
 pre.text { white-space: pre-wrap; font-family: var(--mono); font-size: 12px; background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 10px 12px; max-height: 360px; overflow: auto; margin: 6px 0; }
 .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+/* Table cells with controls: status lines stacked, controls on one line; action buttons stacked with the same width. */
+.cell-stack { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+.cell-controls { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.cell-controls select { width: auto; min-width: 0; }
+.cell-actions { display: inline-grid; grid-template-columns: minmax(7.5em, max-content); gap: 6px; }
+.cell-actions button { width: 100%; white-space: nowrap; }
 .muted { color: var(--muted); }
 .shortcut { margin-right: 6px; }
 
