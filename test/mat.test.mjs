@@ -52,6 +52,71 @@ export function suspectsZip() {
   });
 }
 
+test('MAT report zip: tables become blocks (head, numeric columns, totals, multi-line cells, secrets) and pie slices text', () => {
+  const r = parseMatReportZip(makeZip({
+    'index.html': page(`<h1>System Overview</h1><h2>Heap Dump Overview</h2>
+      <table class="result"><tr><td>JVM Version</td><td>OpenJDK<br>17.0.9</td></tr><tr><td>Used heap dump</td><td align="right">912 MB</td></tr></table>
+      <h2>Biggest Objects</h2><p>Pie</p><map><area shape="poly" alt="Slice (a)  com.example.Cache @ 0x1  Retained Size: 169.7 MB"></map><img src="img/pie.png" alt="Pie chart with 2 slices">
+      <table class="result"><thead><tr><th>Class Name</th><th>Retained Heap</th></tr></thead><tbody>
+      <tr><td>com.example.Cache @ 0x1</td><td align="right">177,946,624</td></tr><tr class="totals"><td>Total: 1 entry</td><td align="right">177,946,624</td></tr></tbody></table>
+      <h2>Command Line Arguments</h2><table class="result"><tr><td>-Ddb.password</td><td>segredo123</td></tr></table>`),
+    'pages/x.html': page('<h1>Vazio</h1>'),
+    'toc.html': '<ul><li><a href="pages/c.html#i1">Comp A (20%)</a><ul><li><a href="pages/c.html#i2">Duplicate Strings</a><ul><li><a href="pages/x.html#i3">Comment</a></li></ul></li></ul></li></ul>',
+    'styles.css': '',
+  }), { fileName: 'heap_System_Overview.zip' });
+  assert.equal(r.kind, 'overview');
+  const ov = r.sections.find((s) => s.title === 'Heap Dump Overview');
+  assert.equal(ov.blocks.length, 1);
+  const t = ov.blocks[0];
+  assert.equal(t.t, 'table');
+  assert.deepEqual(t.head, []);
+  assert.deepEqual(t.rows[0].cells, ['JVM Version', 'OpenJDK\n17.0.9'], 'line breaks kept inside a cell');
+  assert.deepEqual(t.num, [false, true]);
+  assert.match(ov.text, /JVM Version \| OpenJDK 17\.0\.9/, 'flat text joins the cell lines');
+  const big = r.sections.find((s) => s.title === 'Biggest Objects');
+  assert.match(big.blocks[0].text, /com\.example\.Cache @ 0x1 Retained Size: 169\.7 MB/, 'pie slices become text');
+  const tb = big.blocks.find((b) => b.t === 'table');
+  assert.deepEqual(tb.head, ['Class Name', 'Retained Heap']);
+  assert.equal(tb.rows[1].total, true);
+  assert.equal(tb.rows[0].total, undefined);
+  const args = r.sections.find((s) => s.title === 'Command Line Arguments');
+  assert.equal(args.sensitive, true);
+  assert.deepEqual(args.blocks[0].rows[0].cells, ['-Ddb.password', '«oculto»']);
+  assert.doesNotMatch(JSON.stringify(r), /segredo123/);
+  assert.deepEqual(r.sections.find((s) => s.title === 'Vazio').blocks, [], 'empty sections stay (the page hides them)');
+  assert.equal(r.pageTitles['pages/x.html'], 'Comp A (20%) › Duplicate Strings', 'sub-page titled from the toc');
+});
+
+test('Top Components: waste summary per component; small alerts dropped; String values stay out', () => {
+  const comment = (t) => `<h5>Comment</h5><div>${t}</div>`;
+  const r = parseMatReportZip(makeZip({
+    'index.html': page('<h1>Top Components</h1><h2><a href="pages/c.html">Comp A (20%)</a></h2>'),
+    'toc.html': `<ul><li><a href="index.html">Top Components</a></li><li><a href="pages/c.html#i1">Comp A (20%)</a><ul>
+      <li><a href="pages/c.html#i2">Collection Fill Ratios</a><ul><li><a href="pages/f.html#i3">Comment</a></li></ul></li>
+      <li><a href="pages/c.html#i4">Duplicate Strings</a><ul><li><a href="pages/d.html#i5">Comment</a></li></ul></li>
+      <li><a href="pages/c.html#i6">Map Collision Ratios</a><ul><li><a href="pages/m.html#i7">Comment</a></li></ul></li>
+      <li><a href="pages/c.html#i8">Empty Collections</a><ul><li><a href="pages/e.html#i9">Comment</a></li></ul></li></ul></li></ul>`,
+    'pages/c.html': page('<h2>Comp A (20%)</h2><p>Size: 10 MB Classes: 5 Objects: 1k Class Loader: 1</p>'),
+    'pages/f.html': page(`${comment('Detected the following collections with fill ratios below 20%:<ul><li>5,000 instances of java.util.HashMap retain &gt;= 2,000,000 bytes.</li></ul>')}
+      <h5>java.util.HashMap</h5><table class="result"><thead><tr><th>Fill Ratio</th><th># Objects</th><th>Shallow Heap</th><th>Wasted Heap</th><th>Retained Heap</th></tr></thead>
+      <tbody><tr><td>&lt;= 0.20</td><td align="right">5,000</td><td align="right">240,000</td><td align="right">1,234,567</td><td align="right">&gt;= 2,000,000</td></tr>
+      <tr class="totals"><td>Total: 1 entry</td><td align="right">5,000</td><td align="right">240,000</td><td align="right">1,234,567</td><td></td></tr></tbody></table>`),
+    'pages/d.html': page(`${comment('Found 2 occurrences of char[] with at least 10 instances having identical content. Total size is 3,000,000 bytes.Top elements include:<ul><li>12 × <q>segredoX</q></li></ul>')}<h5>segredoX</h5><p>x</p>`),
+    'pages/m.html': page(comment('Detected the following maps with collision ratios above 80%:<ul><li>2 instances of java.util.HashMap retain &gt;= 9,048 bytes.</li></ul>')),
+    'pages/e.html': page(comment('No excessive usage of empty collections found.')),
+    'styles.css': '',
+  }), { fileName: 'heap_Top_Components.zip' });
+  assert.equal(r.kind, 'top_components');
+  const w = r.waste;
+  assert.deepEqual(w.components.map(({ page: p, ...c }) => c), [{ name: 'Comp A', pct: 20, size: '10 MB', classes: '5', objects: '1k' }]);
+  assert.deepEqual(w.findings.map((f) => [f.component, f.analysis, f.sensitive]), [['Comp A', 'Collection Fill Ratios', false], ['Comp A', 'Duplicate Strings', true]], 'alerts under 1 MB and "No ..." verdicts are left out');
+  assert.match(w.findings[0].text, /fill ratios below 20%:\n5,000 instances of java\.util\.HashMap/);
+  assert.match(w.findings[1].text, /Total size is 3,000,000 bytes\.$/);
+  assert.deepEqual(w.idle.map((x) => [x.cls, x.objects, x.wastedBytes]), [['java.util.HashMap', 5000, 1234567]]);
+  assert.doesNotMatch(JSON.stringify(w), /segredoX/);
+  assert.ok(r.sections.filter((s) => s.page === 'pages/d.html').every((s) => s.sensitive), 'the Duplicate Strings page is sensitive: its headings are String values');
+});
+
 test('MAT report zip: detected by its entries; any other zip stays unsupported', () => {
   assert.equal(detectBuffer(suspectsZip()), 'mat-report');
   const other = detectBuffer(makeZip({ 'a.txt': 'x', 'b/c.txt': 'y' }));

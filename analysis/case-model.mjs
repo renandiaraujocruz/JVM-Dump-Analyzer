@@ -214,7 +214,7 @@ export function buildOverview(m) {
     know.push(tr`${m.samples.length} amostra(s) de threads, ${totalThreads} threads no total (${m.samples.map((s) => s.threads.length).join(' / ')} por amostra).`);
   }
   for (const h of m.histograms) know.push(tr`Histograma "${h.label}": ${h.rows.length} classes, ${fmtBytes(h.total.bytes)} rasos.`);
-  for (const rp of m.matReports || []) know.push(tr`Relatório do MAT "${rp.label}" (${rp.kindLabel}): ${rp.sections.length} seções${rp.suspects.length ? tr`, ${rp.suspects.length} suspeito(s) de vazamento` : ''}${rp.truncated ? tr(' (truncado)') : ''}.`);
+  for (const rp of m.matReports || []) know.push(tr`Relatório do MAT "${rp.label}" (${rp.kindLabel}): ${rp.sections.length} seções${rp.suspects.length ? tr`, ${rp.suspects.length} suspeito(s) de vazamento` : ''}${rp.waste ? tr`, ${rp.waste.findings.length} alerta(s) de desperdício` : ''}${rp.truncated ? tr(' (truncado)') : ''}.`);
   for (const h of m.heaps) if (h.summary) know.push(tr`Heap "${h.label}": ${fmtBytes(h.summary.usedBytes)} em ${h.summary.objects ?? '?'} objetos${h.summary.retainedAvailable ? '' : tr(' (sem retido)')}.`);
   const active = m.findings.filter((f) => f.status !== 'descartado');
   for (const f of active.filter((x) => x.status === 'observação' || x.status === 'confirmado').slice(0, 8)) know.push({ text: f.claim, findingId: f.id });

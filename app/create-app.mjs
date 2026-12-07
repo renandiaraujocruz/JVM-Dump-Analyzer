@@ -24,7 +24,7 @@ import * as dockerEngine from '../heap/runner-docker.mjs';
 import { runNativePhd } from '../heap/runner-jdmpview.mjs';
 import { preflight } from '../heap/preflight.mjs';
 import { buildHprofResult, buildPhdResult } from '../heap/analyzer.mjs';
-import { parseMatReportZip, redactValueLabels } from '../heap/mat-report.mjs';
+import { parseMatReportZip, redactValueLabels, MAT_REPORT_VERSION } from '../heap/mat-report.mjs';
 import { validateOql, oqlHints, parseOqlCsv, oqlCellForAgent, knownClassSet, OQL_EXAMPLES } from '../heap/oql.mjs';
 import { createAssistance } from './assistance.mjs';
 import { tr, reviveDeep, src, setDefaultLocale, SOURCE_LOCALE, LOCALES } from '../i18n/server.mjs';
@@ -502,6 +502,19 @@ export function createApp({ dataDir = defaultDataDir(), log = () => {}, engine =
     return redone;
   }
 
+  // Reports stored before sections had blocks (tables): parsed again from the zips the "completo" run left.
+  async function refreshMatReports(caseId, a, doc) {
+    try {
+      const dir = safeJoin(caseDir(caseId), 'work', a.id, `r${doc.revision}`, 'reports');
+      const warnings = [];
+      const reps = await readMatReports(dir, warnings);
+      if (!reps.length) return doc;
+      const next = { ...doc, heap: { ...doc.heap, matReports: reps } };
+      await writeDoc(path.join(caseDir(caseId), 'results', a.id, 'heap.json'), 'result', { artifactId: a.id, revision: doc.revision, heap: next.heap });
+      return next;
+    } catch (e) { log(`relatórios do MAT ${a.id}: ${e.message}`); return doc; }
+  }
+
   async function loadModel(caseId) {
     let d = await readCase(caseId);
     const c = cache.get(caseId);
@@ -517,6 +530,7 @@ export function createApp({ dataDir = defaultDataDir(), log = () => {}, engine =
       // Textos gravados em pt-BR voltam a ser traduzíveis (avisos, limites, rótulos e motivos fixos).
       if (tri) reviveDeep(tri);
       if (heap) reviveDeep(heap);
+      if (heap && heap.heap && (heap.heap.matReports || []).some((r) => r.v !== MAT_REPORT_VERSION)) heap = await refreshMatReports(caseId, a, heap);
       if (tri && a.status === 'ready') results.push({ artifact: a, status: 'ready', ...stripMeta(tri) });
       else if (heap) results.push({ artifact: a, status: 'ready', heap: heap.heap });
       else results.push({ artifact: a, status: a.status, error: a.error || null });
@@ -678,7 +692,7 @@ export function createApp({ dataDir = defaultDataDir(), log = () => {}, engine =
         let rows = reps.flatMap((r) => r.sections.map((s, i) => ({ report: sanitizeName(r.label), reportKind: r.kind, section: i, title: s.title, status: s.status, page: s.page, sensitive: s.sensitive, text: s.sensitive ? null : redactValueLabels(s.text), truncated: s.truncated })));
         if (f.type) rows = rows.filter((x) => x.reportKind === f.type);
         if (f.q) { const q = String(f.q).toLowerCase().slice(0, 200); rows = rows.filter((x) => x.title.toLowerCase().includes(q) || (x.text || '').toLowerCase().includes(q)); }
-        return { kind, reports: reps.map((r) => ({ label: sanitizeName(r.label), kind: r.kind, title: r.title, source: r.source, sections: r.sections.length, suspects: r.suspects.map((s) => s.title), truncated: r.truncated })), ...page(rows, input) };
+        return { kind, reports: reps.map((r) => ({ label: sanitizeName(r.label), kind: r.kind, title: r.title, source: r.source, sections: r.sections.length, suspects: r.suspects.map((s) => s.title), truncated: r.truncated, ...(r.waste ? { waste: agentWaste(r.waste) } : {}) })), ...page(rows, input) };
       }
       default: fail('invalid_input', 'kind deve ser threads | stacks | locks | classes | findings | dominators | objects | links | paths | native | matreport');
     }
@@ -752,8 +766,14 @@ export function createApp({ dataDir = defaultDataDir(), log = () => {}, engine =
   }
   async function setInstance(iid, patch) {
     const cur = await getInstance(iid);
-    if (patch.caseId !== undefined) { if (patch.caseId !== null) await readCase(patch.caseId); cur.caseId = patch.caseId; }
-    if (patch.focus !== undefined) cur.focus = patch.focus;
+    if (patch.caseId !== undefined) {
+      if (patch.caseId !== null) await readCase(patch.caseId);
+      // A focus points at evidence of one case: another case drops it.
+      if (patch.caseId !== cur.caseId && patch.focus === undefined) cur.focus = null;
+      cur.caseId = patch.caseId;
+    }
+    // "at" tells the page a focus apart from the one it already showed (or the user cleared); null clears it.
+    if (patch.focus !== undefined) cur.focus = patch.focus ? { ...patch.focus, at: patch.focus.at || Date.now() } : null;
     cur.seq = (cur.seq || 0) + 1;
     cur.updatedAt = new Date().toISOString();
     await writeDoc(instFile(iid), 'instance', cur);
@@ -923,9 +943,15 @@ export function createApp({ dataDir = defaultDataDir(), log = () => {}, engine =
     return buildNativeView(m, { name: sanitizeName });
   }
   // MAT reports (imported zips and the "completo" mode): the page gets every section, sensitive ones included (masked).
+  // Top Components summary for the agent: a Duplicate Strings alert goes without its text (counts only, but it sits
+  // next to String values in the report).
+  function agentWaste(w) {
+    return { components: w.components.map(({ page, ...c }) => c), idle: w.idle.map(({ page, ...x }) => x), idleTotal: w.idleTotal,
+      findings: w.findings.map(({ page, ...f }) => ({ ...f, text: f.sensitive ? null : redactValueLabels(f.text) })) };
+  }
   async function uiMatReports(caseId) {
     const { m } = await loadModel(caseId);
-    return (m.matReports || []).map((r) => ({ artifactId: r.artifactId, label: sanitizeName(r.label), source: r.source, kind: r.kind, kindLabel: r.kindLabel, title: r.title, pages: r.pages, truncated: r.truncated, suspects: r.suspects, sections: r.sections }));
+    return (m.matReports || []).map((r) => ({ artifactId: r.artifactId, label: sanitizeName(r.label), source: r.source, kind: r.kind, kindLabel: r.kindLabel, title: r.title, pages: r.pages, truncated: r.truncated, suspects: r.suspects, pageTitles: r.pageTitles || {}, waste: r.waste || null, sections: r.sections }));
   }
   async function uiHeap(caseId) {
     const { m } = await loadModel(caseId);

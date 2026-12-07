@@ -14,7 +14,8 @@ export const TEXT_LIMIT = 512 * 1024 * 1024;
 // Bump when a parser starts extracting something new: stored triage results of an older version are redone
 // (when the original is still reachable) the next time the case is opened.
 // 2: javacore -Xmx / cgroup figures, GC log recent floor / heap max / container limit.
-export const TRIAGE_VERSION = 3;
+// 4: MAT report sections carry text and table blocks.
+export const TRIAGE_VERSION = 6; // 4..6: MAT report sections carry table blocks and page titles (heap/mat-report.mjs MAT_REPORT_VERSION).
 
 export function parseText(type, text, { artifactId, label, time = null }) {
   switch (type) {

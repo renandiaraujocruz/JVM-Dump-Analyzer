@@ -20,7 +20,7 @@ for (const el of document.querySelectorAll('[data-i18n-attr]')) for (const a of 
   const params = new URLSearchParams(location.search);
   const S = {
     iid: (params.get('instance') || 'navegador').slice(0, 128), caseId: null, view: 'artifacts', cases: [], settings: null, health: null,
-    profiles: [], status: null, help: {}, focusSeq: 0, focusFinding: null, sel: null, renderTok: 0,
+    profiles: [], status: null, help: {}, focusAt: null, focusFinding: null, sel: null, renderTok: 0,
     thr: { snapshotId: null, filter: {}, sort: 'name', order: 'asc', page: 1, group: false },
     lk: { snapshotId: null, filter: {}, page: 1, limit: 80, zoom: 0.8, hidden: [] },
     mx: { filter: {}, limit: 400, zoom: 1, hidden: [] },
@@ -329,7 +329,8 @@ for (const el of document.querySelectorAll('[data-i18n-attr]')) for (const a of 
     if (inst && inst.caseId && S.cases.some((c) => c.id === inst.caseId)) S.caseId = inst.caseId;
     else if (!S.caseId && S.cases.length) S.caseId = S.cases[0].id;
     renderCasePicker();
-    if (inst && inst.focus && inst.seq !== S.focusSeq) { S.focusSeq = inst.seq; applyFocus(inst.focus, false); }
+    // A focus saved from an earlier visit is not applied again on reload: only one the agent sent moments ago.
+    if (inst && inst.focus) { S.focusAt = inst.focus.at || null; if (inst.focus.at && Date.now() - inst.focus.at < FOCUS_FRESH_MS) applyFocus(inst.focus, false); }
   }
   function renderCasePicker() {
     const sel = $('#caseSelect');
@@ -370,6 +371,7 @@ for (const el of document.querySelectorAll('[data-i18n-attr]')) for (const a of 
     }
   }
 
+  const FOCUS_FRESH_MS = 2 * 60 * 1000;
   function applyFocus(f, fromUser) {
     S.view = f.view || 'overview';
     S.focusFinding = f.findingId || null;
@@ -422,7 +424,7 @@ for (const el of document.querySelectorAll('[data-i18n-attr]')) for (const a of 
   function focusBox() {
     if (!S.focusFinding) return null;
     return h('div', { class: 'infobox' }, _t('Você está vendo a evidência do achado '), h('button', { type: 'button', class: 'link', onclick: () => { S.view = 'findings'; render(); }, text: S.focusFinding }), '. ',
-      h('button', { type: 'button', class: 'link', onclick: () => { S.focusFinding = null; render(); }, text: _t('Limpar foco') }));
+      h('button', { type: 'button', class: 'link', onclick: () => { S.focusFinding = null; render(); api('POST', '/api/instance', { instanceId: S.iid, focus: null }).catch(() => {}); }, text: _t('Limpar foco') }));
   }
 
   async function render() {
@@ -1145,7 +1147,7 @@ for (const el of document.querySelectorAll('[data-i18n-attr]')) for (const a of 
         pager(cls, (p) => { M.page = p; render(); }));
     }
     if (heap) out.push(...await heapSection(heap));
-    if (reps && reps.length) out.push(...matReportsSection(reps));
+    if (reps && reps.length) out.push(...matReportsSection(reps, heap));
     if (heap && heap.format !== 'phd') out.push(...await oqlSection());
     if (!heap) out.push(h('div', { class: 'infobox' }, h('b', { text: _t('Sem heap dump analisado. ') }), _t('Para ver retido, dominadores e a ligação "da memória ao código", anexe um .hprof e use '), h('button', { type: 'button', class: 'link', onclick: () => go('artifacts'), text: _t('Aprofundar') }), _t('. Sem isso, nenhum objeto é ligado a threads.'), helpBtn('mem.noHeap')));
     out.push(h('p', null, h('button', { type: 'button', class: 'primary', onclick: () => go('findings'), text: _t('Próximo: Achados →') })));
@@ -1214,20 +1216,125 @@ for (const el of document.querySelectorAll('[data-i18n-attr]')) for (const a of 
     return out;
   }
 
-  // Reports MAT already wrote (imported zip or "completo" mode): text per section, masked. Sensitive sections (command
-  // line, system properties, String contents) stay closed and marked.
-  function matReportsSection(reps) {
+  // Reports MAT already wrote (imported zip or "completo" mode), masked. Sections are grouped by report page; MAT's
+  // tables are drawn as tables. Empty sections (MAT's group headings and the links of its index page) and repeated
+  // ones are hidden. Sensitive sections (command line, system properties, String contents) stay closed and marked.
+  function matBlock(b) {
+    if (b.t === 'text') return h('div', { class: 'mat-text', text: b.text });
+    const cols = b.num || [];
+    return h('div', { class: 'mat-tbl' },
+      h('table', null,
+        b.head && b.head.length ? h('thead', null, h('tr', null, b.head.map((c, i) => h('th', { scope: 'col', class: cols[i] ? 'num' : null, text: c })))) : null,
+        h('tbody', null, b.rows.map((r) => h('tr', { class: r.total ? 'totals' : null }, r.cells.map((c, i) => h('td', { class: `mat-cell${cols[i] ? ' num' : ''}`, text: c })))))),
+      b.more ? h('p', { class: 'muted', text: _t`Mais ${b.more} linha(s) no relatório original.` }) : null);
+  }
+  function matSection(s, { showTitle = true } = {}) {
+    const badges = [
+      s.status ? h('span', { class: `badge b-${s.status === 'error' ? 'hipótese' : 'observação'}`, text: s.status === 'error' ? _t('alerta do MAT') : _t('aviso do MAT') }) : null,
+      s.sensitive ? h('span', { class: 'badge', title: _t('Pode citar linha de comando, propriedades de sistema ou conteúdo de Strings (mascarado). Não é enviado ao agente.'), text: _t('sensível') }) : null,
+      s.truncated ? h('span', { class: 'muted', text: _t(' (texto cortado)') }) : null];
+    const body = s.blocks ? s.blocks.map(matBlock) : [h('div', { class: 'mat-text', text: s.text || '' })];
+    if (s.sensitive) return h('details', { class: 'mat-sec' }, h('summary', null, s.title || _t('(sem título)'), ' ', badges), body);
+    return h('div', { class: 'mat-sec' }, showTitle && s.title ? h('h4', null, s.title, ' ', badges) : (badges.some(Boolean) ? h('div', null, badges) : null), body);
+  }
+  // One MAT report, page by page, for reference (closed). Page bodies are built when opened: Top Components has
+  // hundreds of pages. Empty and repeated sections are hidden.
+  function matReportFull(r, many) {
     const kindHelp = { suspects: 'mem.matSuspects', overview: 'mem.matOverview', top_components: 'mem.matTopComponents' };
-    const sec = (s) => h('details', { class: 'card' },
-      h('summary', null, s.status ? h('span', { class: `badge b-${s.status === 'error' ? 'hipótese' : 'observação'}`, text: s.status === 'error' ? _t('alerta do MAT') : _t('aviso do MAT') }) : null, ' ', s.title || _t('(sem título)'),
-        s.sensitive ? h('span', { class: 'badge', title: _t('Pode citar linha de comando, propriedades de sistema ou conteúdo de Strings (mascarado). Não é enviado ao agente.'), text: _t('sensível') }) : null,
-        s.truncated ? h('span', { class: 'muted', text: _t(' (texto cortado)') }) : null),
-      h('pre', { class: 'text', text: s.text || '' }));
-    return [h('h3', null, _t('Relatórios do MAT'), helpBtn('mem.matReports')),
-      ...reps.map((r) => h('details', { class: 'card', open: reps.length === 1 },
-        h('summary', null, h('b', { text: r.kindLabel }), helpBtn(kindHelp[r.kind] || 'mem.matReports'), ` — ${r.label} · ${r.source === 'deep' ? _t('gerado ao aprofundar (modo completo)') : _t('importado')} · ${_t`${r.sections.length} seções`}${r.truncated ? _t(' (truncado)') : ''}`),
-        r.suspects.length ? h('div', null, h('b', { text: _t('Suspeitos apontados pelo MAT') }), h('ul', null, r.suspects.map((x) => h('li', null, h('b', { text: x.title }), h('pre', { class: 'text', text: x.text }))))) : null,
-        ...r.sections.filter((s) => !/^(Problem Suspect|Hint) d+/i.test(s.title)).map(sec)))];
+    const seen = new Set();
+    let hidden = 0;
+    const pages = new Map();
+    for (const s of r.sections) {
+      const has = s.blocks ? s.blocks.length > 0 : !!(s.text && s.text.trim());
+      const key = `${s.title}\u0000${s.text}`;
+      if (!has || seen.has(key)) { hidden++; continue; }
+      seen.add(key);
+      if (!pages.has(s.page)) pages.set(s.page, []);
+      pages.get(s.page).push(s);
+    }
+    const firstTitle = new Map(r.sections.filter((s) => s.title).map((s) => [s.page, s.title]).reverse());
+    const page = ([pg, secs]) => {
+      const title = pg === 'index.html' ? r.title : ((r.pageTitles || {})[pg] || firstTitle.get(pg) || pg);
+      const d = h('details', { class: 'card mat-page' }, h('summary', null, title, h('span', { class: 'muted', text: ` · ${_t`${secs.length} seção(ões)`}` })));
+      let built = false;
+      d.addEventListener('toggle', () => { if (d.open && !built) { built = true; d.append(...secs.map((s) => matSection(s, { showTitle: !(secs.length === 1 && s.title === title) }))); } });
+      return d;
+    };
+    return h('details', { class: 'card', open: !many },
+      h('summary', null, h('b', { text: r.kindLabel }), helpBtn(kindHelp[r.kind] || 'mem.matReports'), ` — ${r.label} · ${r.source === 'deep' ? _t('gerado ao aprofundar (modo completo)') : _t('importado')} · ${_t`${pages.size} página(s)`}${r.truncated ? _t(' (truncado)') : ''}`),
+      [...pages].map(page),
+      hidden ? h('p', { class: 'muted', text: _t`${hidden} seção(ões) sem conteúdo ou repetidas ocultadas (títulos de grupo e links do índice do MAT).` }) : null);
+  }
+
+  // What only MAT's Top Components measures: memory waste per component (class loader). Retained size, dominators,
+  // classes and leak suspects are already above, so the reports themselves stay closed, for reference.
+  function matWasteSection(r) {
+    const w = r.waste;
+    const ANALYSIS = {
+      'Duplicate Strings': _t('Strings duplicadas'), 'Empty Collections': _t('Coleções vazias'),
+      'Collection Fill Ratios': _t('Coleções pouco ocupadas'), 'Array Fill Ratios': _t('Arrays pouco ocupados'),
+      'Zero-Length Arrays': _t('Arrays de tamanho zero'), 'Primitive Arrays with a Constant Value': _t('Arrays primitivos de valor constante'),
+      'Soft Reference Statistics': _t('Referências soft'), 'Weak Reference Statistics': _t('Referências weak'),
+      'Finalizer Statistics': _t('Objetos com finalize'), 'Map Collision Ratios': _t('Colisões em mapas'),
+    };
+    const an = (a) => ANALYSIS[a] || a;
+    const short = (n) => n.replace(/^Module Class Loader for module /, '');
+    const comp = (n) => h('span', { class: 'mono', title: n, text: short(n) });
+    const byComp = new Map();
+    for (const f of w.findings) byComp.set(f.component, [...(byComp.get(f.component) || []), f]);
+    const max = Math.max(1, ...w.idle.map((x) => x.wastedBytes));
+    const out = [];
+    if (w.components.length) {
+      out.push(h('h3', null, _t('Desperdício de memória por componente (MAT)'), helpBtn('mem.matWaste')),
+        h('p', { class: 'muted', text: _t`Do relatório Top Components (${r.label}): o que o MAT mede além do que já está acima. Componente = class loader.` }),
+        table({ caption: 'Componentes do MAT', rows: w.components, cols: [
+          { k: 'name', label: _t('Componente'), render: (c) => comp(c.name) },
+          { k: 'pct', label: _t('% do heap'), num: true, render: (c) => (c.pct == null ? null : `${c.pct}%`) },
+          { k: 'objects', label: _t('Objetos'), num: true },
+          { k: 'alerts', label: _t('Alertas do MAT'), help: 'mem.matComponents', render: (c) => { const fs = byComp.get(c.name) || []; return fs.length ? fs.map((f) => an(f.analysis)).join(' · ') : null; } },
+        ] }));
+    }
+    if (w.idle.length) {
+      out.push(h('h3', null, _t('Maior espaço ocioso em coleções e arrays (MAT)'), helpBtn('mem.matIdle')),
+        table({ caption: 'Espaço ocioso', rows: w.idle, cols: [
+          { k: 'cls', label: _t('Classe'), render: (x) => h('span', { class: 'mono', text: x.cls }) },
+          { k: 'component', label: _t('Componente'), render: (x) => comp(x.component) },
+          { k: 'analysis', label: _t('Análise'), render: (x) => an(x.analysis) },
+          { k: 'objects', label: _t('Objetos'), num: true, render: (x) => (x.objects == null ? null : fmtN(x.objects)) },
+          { k: 'wastedBytes', label: _t('Ocioso'), num: true, render: (x) => fmtB(x.wastedBytes) },
+          { k: 'bar', label: _t('Proporção'), render: (x) => h('div', { class: 'barcell' }, h('div', { class: 'bar', style: `width:${Math.max(1, Math.round((x.wastedBytes / max) * 100))}%` })) },
+        ] }),
+        h('p', { class: 'muted', text: _t`${w.idle.length} maiores de ${w.idleTotal} medições. Uma coleção e o array interno dela (HashMap e HashMap$Node[]) aparecem em linhas separadas: não some as duas.` }));
+    }
+    if (w.findings.length) {
+      out.push(h('details', { class: 'card' },
+        h('summary', null, _t`Alertas do MAT (${w.findings.length})`, helpBtn('mem.matAlerts')),
+        table({ caption: 'Alertas do MAT', rows: w.findings, cols: [
+          { k: 'component', label: _t('Componente'), render: (f) => comp(f.component) },
+          { k: 'analysis', label: _t('Análise'), render: (f) => an(f.analysis) },
+          { k: 'text', label: _t('O que o MAT encontrou (texto do MAT)'), render: (f) => h('div', { class: 'mat-text', text: f.text }) },
+        ] })));
+    } else out.push(h('p', { class: 'muted', text: _t('O MAT não apontou desperdício acima de 1 MB em nenhum componente.') }));
+    return out;
+  }
+
+  function matReportsSection(reps, heap) {
+    const out = [];
+    const tc = reps.find((r) => r.waste && r.source === 'deep') || reps.find((r) => r.waste);
+    if (tc) out.push(...matWasteSection(tc));
+    // Leak Suspects from an imported zip, when there is no deepened heap to show them above.
+    if (!(heap && heap.suspects && heap.suspects.length)) {
+      const ls = reps.find((r) => r.suspects && r.suspects.length);
+      if (ls) {
+        const secs = ls.sections.filter((s) => /^(Problem Suspect|Hint) \d+/i.test(s.title));
+        out.push(h('h3', null, _t('Suspeitos apontados pelo MAT'), helpBtn('mem.matSuspects')), ...secs.map((s) => h('div', { class: 'card' }, matSection(s))));
+      }
+    }
+    out.push(h('details', { class: 'card mat-full' },
+      h('summary', null, _t`Relatórios completos do MAT (${reps.length})`, helpBtn('mem.matReports')),
+      h('p', { class: 'muted', text: _t('Repetem em boa parte o heap, os dominadores, as classes e os suspeitos acima; ficam aqui para consulta.') }),
+      reps.map((r) => matReportFull(r, reps.length > 1))));
+    return out;
   }
 
   // OQL over the deepened HPROF (MAT indexes kept): runs as a queued job; the page re-renders on job events.
@@ -1659,7 +1766,7 @@ for (const el of document.querySelectorAll('[data-i18n-attr]')) for (const a of 
         const inst = await api('GET', `/api/state?instance=${encodeURIComponent(S.iid)}`).then((x) => x.instance).catch(() => null);
         if (!inst) return;
         if (inst.caseId && inst.caseId !== S.caseId) { assistant.interrupt(); S.cases = await api('GET', '/api/cases'); S.caseId = inst.caseId; renderCasePicker(); await assistant.refresh(); }
-        if (inst.focus && inst.seq !== S.focusSeq) { S.focusSeq = inst.seq; applyFocus(inst.focus, false); }
+        if (inst.focus && inst.focus.at !== S.focusAt) { S.focusAt = inst.focus.at; applyFocus(inst.focus, false); }
         return;
       }
       if (e.type === 'cases' || e.type === 'case') { S.cases = await api('GET', '/api/cases').catch(() => S.cases); renderCasePicker(); }

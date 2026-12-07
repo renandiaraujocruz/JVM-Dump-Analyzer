@@ -512,3 +512,17 @@ button.fb-dir { display: inline; text-align: left; overflow-wrap: break-word; }
 .gc-chart rect.gc-hit { fill: transparent; }
 .gc-chart rect.gc-hit:hover { fill: var(--fg); opacity: .07; }
 #askAgent[hidden] { display: none; }
+
+/* Relatórios do MAT: páginas, seções e tabelas vindas do HTML do MAT */
+.mat-page > summary { cursor: pointer; }
+.mat-sec { margin: 6px 0 12px; }
+.mat-sec h4 { margin: 12px 0 6px; font-size: 13px; color: var(--fg-strong); }
+details.mat-sec > summary { cursor: pointer; margin: 8px 0; }
+.mat-text { white-space: pre-line; margin: 4px 0 8px; overflow-wrap: anywhere; }
+.mat-tbl { overflow-x: auto; margin: 6px 0 10px; }
+.mat-tbl table { width: auto; min-width: 50%; max-width: 100%; }
+.mat-tbl td.mat-cell { white-space: pre-line; overflow-wrap: anywhere; }
+.mat-tbl tr.totals > td { font-weight: 600; background: var(--panel-2, var(--panel)); }
+.mat-suspects { margin-bottom: 10px; }
+td .badge + .badge { margin-left: 4px; }
+details.mat-full { margin-top: 16px; }

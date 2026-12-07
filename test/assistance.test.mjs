@@ -110,3 +110,22 @@ test('a late send acknowledgement does not recreate a case discarded while the q
     assert.equal(fs.existsSync(path.join(dataDir, 'cases', c.id)), false);
   } finally { setup.done(); }
 });
+
+test('instance focus: stamped, cleared with null, dropped when the case changes', async () => {
+  const { app, done } = await makeApp();
+  try {
+    const a = await app.createCase({ title: 'Foco A' });
+    const b = await app.createCase({ title: 'Foco B' });
+    await app.setInstance('p', { caseId: a.id, focus: { view: 'memory', filter: 'java.util.HashMap' } });
+    const f = (await app.getInstance('p')).focus;
+    assert.equal(f.view, 'memory');
+    assert.equal(typeof f.at, 'number', 'each focus carries when it was sent, so a reload does not replay it as new');
+    await app.setInstance('p', { caseId: a.id });
+    assert.deepEqual((await app.getInstance('p')).focus, f, 'same case: focus kept');
+    await app.setInstance('p', { focus: null });
+    assert.equal((await app.getInstance('p')).focus, null, '"Limpar foco" clears it on the server');
+    await app.setInstance('p', { focus: { view: 'locks' } });
+    await app.setInstance('p', { caseId: b.id });
+    assert.equal((await app.getInstance('p')).focus, null, 'another case drops the focus');
+  } finally { done(); }
+});
